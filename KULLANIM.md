@@ -1,7 +1,7 @@
 # Yaka Kartı Üretici — Kullanım Notu
 
 İsimsiz bir kart tasarımını ve Excel listesini alıp tüm yaka kartlarını tek seferde,
-baskıya hazır tek bir PDF olarak üretir. Tamamen çevrimdışı çalışır; internet, hesap
+baskıya hazır tek bir PDF olarak üretir. Çalışmak için internet, hesap
 ya da abonelik gerekmez. macOS 13 ve üzeri, Apple Silicon ve Intel Mac'lerde çalışır.
 
 ## Kurulum
@@ -96,6 +96,15 @@ yaklaşık %90'ı doğru çıktı. Yanlış tahmin edilen bir isim olursa önizl
 - 1.2'den önce kaydedilen şablonlarda liste yoktur: şablonu açın, Excel'i yükleyin ve bir kez
   yeniden kaydedin.
 - Kısayollar: ⌘O şablon aç, ⌘S şablonu kaydet.
+
+## Güncellemeler
+
+- Uygulama açılırken internet varsa GitHub'daki son sürüm numarasına bakar. Yeni sürüm varsa
+  pencerenin üstünde **Yeni sürüm var** şeridi çıkar; yoksa ya da internet yoksa bir şey görünmez.
+- **İndir**'e tıklayın, çalışmanızı kaydedip uygulamayı kapatın, inen DMG'deki uygulamayı
+  Applications (Uygulamalar) klasörüne sürükleyip **Değiştir** deyin. Şablonlarınız silinmez.
+- Bu kontrolde isim listesi, tasarım ya da şablon gönderilmez.
+- Bildirim 1.3 sürümüyle geldi; daha eski sürümlerin bir kez elle güncellenmesi gerekir.
 
 ## Bilinmesi gerekenler
 

@@ -20,6 +20,7 @@
 		5AAC81FFCCB1A9BC070C7552 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = CBC9B16E7E54D49EF9A37424 /* AppIcon.icns */; };
 		053918CDBD0C9FF545AA6F3B /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = D7E7E6CFB1BCE8C6A9C2F392 /* InfoPlist.strings */; };
 		382DF6A6AA0225D5B881F5A9 /* NameOrigin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB30C4E68DEAD16672CBF0E /* NameOrigin.swift */; };
+		C4E2B7F1086D4A9395F0A6B8 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C0D5E93B24F68A0E1D3C5 /* UpdateChecker.swift */; };
 		8E6D66E33437AD226E15E3F1 /* PagesPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B23DE5E856FC9F15DF54AD2 /* PagesPanel.swift */; };
 /* End PBXBuildFile section */
 
@@ -39,6 +40,7 @@
 		3EB09BEBF390FA05E0C43841 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		7956FE5BC62358262873304A /* YakaKarti.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YakaKarti.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5FB30C4E68DEAD16672CBF0E /* NameOrigin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NameOrigin.swift; sourceTree = "<group>"; };
+		7A1C0D5E93B24F68A0E1D3C5 /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
 		5B23DE5E856FC9F15DF54AD2 /* PagesPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PagesPanel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -83,6 +85,7 @@
 				677A461DC90FF33073D79635 /* XLSXReader.swift */,
 				C199B867C2DADDC79CE32F8C /* YakaKartiApp.swift */,
 				5FB30C4E68DEAD16672CBF0E /* NameOrigin.swift */,
+				7A1C0D5E93B24F68A0E1D3C5 /* UpdateChecker.swift */,
 				5B23DE5E856FC9F15DF54AD2 /* PagesPanel.swift */,
 				CBC9B16E7E54D49EF9A37424 /* AppIcon.icns */,
 				D7E7E6CFB1BCE8C6A9C2F392 /* InfoPlist.strings */,
@@ -172,6 +175,7 @@
 				22A2427B6D70A57AF1BEB90B /* XLSXReader.swift in Sources */,
 				19ABAF8DD5C5E84A14308280 /* YakaKartiApp.swift in Sources */,
 				382DF6A6AA0225D5B881F5A9 /* NameOrigin.swift in Sources */,
+				C4E2B7F1086D4A9395F0A6B8 /* UpdateChecker.swift in Sources */,
 				8E6D66E33437AD226E15E3F1 /* PagesPanel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

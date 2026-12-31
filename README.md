@@ -1,7 +1,8 @@
 # Yaka Kartı Üretici
 
 İsimsiz bir kart tasarımını ve Excel listesini alıp tüm yaka kartlarını baskıya hazır tek bir
-PDF olarak üreten macOS uygulaması. Tamamen çevrimdışı çalışır.
+PDF olarak üreten macOS uygulaması. İnternet gerekmez; bağlantı varsa
+yalnızca açılışta yeni sürüm olup olmadığına bakar.
 
 ![Uygulamanın ekran görüntüsü](Ornekler/ekran-goruntusu.png)
 

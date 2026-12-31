@@ -25,13 +25,16 @@ struct ContentView: View {
     @EnvironmentObject var state: AppState
 
     var body: some View {
-        HStack(spacing: 0) {
-            Sidebar()
-                .frame(width: 340)
-            Divider()
-            Workspace()
-            Divider()
-            PagesPanel()
+        VStack(spacing: 0) {
+            UpdateBanner()
+            HStack(spacing: 0) {
+                Sidebar()
+                    .frame(width: 340)
+                Divider()
+                Workspace()
+                Divider()
+                PagesPanel()
+            }
         }
         .frame(minWidth: 1320, minHeight: 760)
         .onAppear { state.applyAppearance() }
