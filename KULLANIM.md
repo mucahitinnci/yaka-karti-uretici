@@ -55,8 +55,13 @@ Dosyaları (tasarım, Excel ya da şablon) pencereye sürükleyip bırakarak da 
    sağdaki **Yeni Sayfa**'ya tıklayın, adını ve unvanını yazın. Elle eklenen sayfalar çöp
    kutusu düğmesiyle silinebilir, yeni bir Excel yüklendiğinde de korunur. Boş bırakılan
    yeni sayfalar PDF'e eklenmez.
-5. **Üret** — PDF'in kaydedileceği yeri seçin. Her sayfa bir karttır, sayfa boyutu kart
-   ölçüsü kadardır. Bitince dosya Finder'da gösterilir.
+5. **Üret** — Önce PDF türünü seçin, sonra kaydedileceği yeri. Her sayfa bir karttır, sayfa
+   boyutu kart ölçüsü kadardır. Bitince dosya Finder'da gösterilir.
+   - **Baskı:** tasarım yüklediğiniz kalitede kalır; matbaa ve yazıcı için.
+   - **Dijital:** WhatsApp ve e-posta için küçük dosya. Tasarım ekrana uygun boyuta (uzun kenar
+     en çok 2000 piksel) ve ekran renklerine çevrilir. Dosya adına "- Dijital" eklenir.
+   - İsim ve unvan iki türde de vektördür. Sağdaki tek sayfa **PDF** düğmeleri de bu seçimi kullanır.
+   - Uygulama her açılışta **Baskı** seçili başlar.
 
 ## Harf dönüşümü ve yabancı isimler
 

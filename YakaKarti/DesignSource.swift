@@ -1,6 +1,7 @@
 import Foundation
 import CoreGraphics
 import ImageIO
+import UniformTypeIdentifiers
 
 enum DesignError: LocalizedError {
     case unreadable
@@ -114,6 +115,39 @@ final class DesignSource: @unchecked Sendable {
             ctx.drawPDFPage(page)
             ctx.restoreGState()
         }
+    }
+
+    /// Dijital PDF için ekrana uygun, küçük kopya: uzun kenar en çok 2000 piksel, sRGB, JPEG.
+    /// Küçülmeyecekse tasarım olduğu gibi kullanılır. Vektör PDF tasarım yalnızca büyükse (1 MB+) resme çevrilir.
+    func digitalCopy() -> DesignSource {
+        let original = embeddedSize()
+        if kind == .pdf && original < 1_000_000 { return self }
+        guard let raster = makePreviewImage(maxSide: 2000),
+              let small = DesignSource.jpeg(raster, quality: 0.7),
+              let copy = try? DesignSource(data: small, fileName: fileName) else { return self }
+        // CMYK görseller telefonda yanlış renkle açılabildiği için her durumda sRGB'ye çevrilir.
+        let isRGB = image.map { $0.colorSpace?.model == .rgb || $0.colorSpace?.model == .monochrome } ?? true
+        return copy.embeddedSize() < original || !isRGB ? copy : self
+    }
+
+    private static func jpeg(_ image: CGImage, quality: Double) -> Data? {
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+        return CGImageDestinationFinalize(dest) ? data as Data : nil
+    }
+
+    /// Tasarımın PDF içinde gerçekte kaplayacağı yer (bayt).
+    private func embeddedSize() -> Int {
+        let data = NSMutableData()
+        var box = CGRect(origin: .zero, size: pixelSize)
+        guard let consumer = CGDataConsumer(data: data),
+              let ctx = CGContext(consumer: consumer, mediaBox: &box, nil) else { return self.data.count }
+        ctx.beginPDFPage(nil)
+        draw(in: ctx, rect: box)
+        ctx.endPDFPage()
+        ctx.closePDF()
+        return data.length
     }
 
     private static func normalizedRotation(_ page: CGPDFPage) -> Int {

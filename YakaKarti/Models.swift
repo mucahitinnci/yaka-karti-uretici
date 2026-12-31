@@ -74,6 +74,18 @@ enum VAlign: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// PDF'in kullanım amacı.
+enum PDFPurpose: String, CaseIterable, Identifiable {
+    case print, digital
+    var id: String { rawValue }
+    var label: String { self == .print ? "Baskı" : "Dijital" }
+    var summary: String {
+        self == .print ? "tam kalite, matbaaya uygun" : "küçük dosya, WhatsApp ve e-posta için"
+    }
+    /// Önerilen dosya adına eklenir; baskı dosyasının üzerine yazılmasını önler.
+    var fileSuffix: String { self == .print ? "" : " - Dijital" }
+}
+
 /// Kart üzerinde 0…1 aralığında, sol üst köşe başlangıçlı dikdörtgen.
 struct NormRect: Codable, Equatable {
     var x: Double

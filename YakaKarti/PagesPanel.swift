@@ -160,7 +160,7 @@ struct PageRow: View {
                             .font(.caption)
                     }
                     .controlSize(.small)
-                    .help("Yalnızca bu sayfayı PDF olarak kaydet")
+                    .help("Yalnızca bu sayfayı PDF olarak kaydet (\(state.pdfPurpose.label))")
                     .disabled(state.design == nil)
                     if p.isManual {
                         Button {

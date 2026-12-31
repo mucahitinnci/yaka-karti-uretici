@@ -533,6 +533,18 @@ struct GeneratePanel: View {
                 Text("\(Int(state.progress * Double(state.people.count))) / \(state.people.count) kart hazırlanıyor…")
                     .font(.caption).foregroundColor(.secondary)
             }
+            HStack {
+                Text("PDF türü")
+                Spacer()
+                Picker("PDF türü", selection: $state.pdfPurpose) {
+                    ForEach(PDFPurpose.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+            .disabled(state.isGenerating)
+            .help("Baskı: tam kalite. Dijital: WhatsApp ve e-posta için küçük dosya. Tek sayfa PDF düğmeleri de bu seçimi kullanır.")
             Button {
                 state.generate()
             } label: {
@@ -554,7 +566,7 @@ struct GeneratePanel: View {
     private var hint: String {
         if state.design == nil { return "Önce bir tasarım yükleyin." }
         if !state.hasList { return "Önce isim listesini yükleyin." }
-        return "\(state.people.count) kart tek PDF dosyasına kaydedilecek."
+        return "\(state.people.count) kart · \(state.pdfPurpose.summary)"
     }
 }
 
@@ -764,7 +776,7 @@ struct HelpSheet: View {
         ("textformat", "Yazıyı yerleştirin",
          "Önizlemedeki mavi \"Metin alanı\" kutusunu sürükleyip boyutlandırın. Hizalamayı, fontu, rengi ve harf dönüşümünü seçin."),
         ("doc.richtext", "Üretin",
-         "Üret'e basın; tüm kartlar her sayfada bir kart olacak şekilde tek PDF'e kaydedilir."),
+         "Baskı (tam kalite) ya da Dijital (WhatsApp ve e-posta için küçük dosya) seçip Üret'e basın; tüm kartlar her sayfada bir kart olacak şekilde tek PDF'e kaydedilir."),
     ]
 
     var body: some View {

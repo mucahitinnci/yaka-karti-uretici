@@ -248,9 +248,11 @@ enum PDFExportError: LocalizedError {
 enum CardRenderer {
     /// Tüm kartları tek PDF'e yazar; her sayfa bir kart, sayfa boyutu kart ölçüsü.
     /// Aynı arka plan nesnesi her sayfada çizildiği için PDF'e bir kez gömülür.
-    static func exportPDF(to url: URL, spec: CardSpec, design: DesignSource?,
+    /// Dijitalde tasarımın küçük kopyası kullanılır; metin iki türde de vektördür.
+    static func exportPDF(to url: URL, spec: CardSpec, design original: DesignSource?, purpose: PDFPurpose = .print,
                           cards: [(name: String, title: String)],
                           progress: (Int) -> Void) throws {
+        let design = purpose == .digital ? original?.digitalCopy() : original
         var mediaBox = CGRect(origin: .zero, size: spec.size)
         let info: [CFString: Any] = [
             kCGPDFContextCreator: "Yaka Kartı Üretici",

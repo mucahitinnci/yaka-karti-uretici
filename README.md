@@ -12,6 +12,7 @@ yalnızca açılışta yeni sürüm olup olmadığına bakar.
 - Excel (.xlsx) listesinden Ad Soyad ve Unvan
 - Taşmayan, gerektiğinde iki satıra bölünen ve kendiliğinden küçülen metin
 - Türkçe büyük harf kuralları (İ/I) ve yabancı isimleri ayırt etme
+- Baskı (tam kalite) ve dijital (küçük dosya) PDF seçeneği
 - Elle sayfa ekleme, tek kart düzeltme, tek sayfayı PDF kaydetme
 - Tasarımı, ayarları ve isim listesini birlikte saklayan `.yakakarti` şablonları
 

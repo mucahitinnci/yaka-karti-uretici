@@ -51,6 +51,8 @@ final class AppState: ObservableObject {
     @Published var step: Step = .design
     @Published var isPickingColor = false
     @Published var isGenerating = false
+    /// Her açılışta Baskı ile başlar; yanlışlıkla düşük çözünürlüklü baskı alınmasın.
+    @Published var pdfPurpose: PDFPurpose = .print
     @Published var progress: Double = 0
     @Published var alertMessage: String?
     @Published var listFileName: String?
@@ -151,10 +153,10 @@ final class AppState: ObservableObject {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pdf]
         let base = TurkishText.clean(displayText(p, .name))
-        panel.nameFieldStringValue = (base.isEmpty ? "Yaka Kartı" : base) + ".pdf"
+        panel.nameFieldStringValue = (base.isEmpty ? "Yaka Kartı" : base) + pdfPurpose.fileSuffix + ".pdf"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            try CardRenderer.exportPDF(to: url, spec: CardSpec(settings: settings), design: design,
+            try CardRenderer.exportPDF(to: url, spec: CardSpec(settings: settings), design: design, purpose: pdfPurpose,
                                        cards: exportCards([index])) { _ in }
             NSWorkspace.shared.activateFileViewerSelecting([url])
         } catch {
@@ -416,12 +418,14 @@ final class AppState: ObservableObject {
         }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pdf]
-        panel.nameFieldStringValue = (templateURL?.deletingPathExtension().lastPathComponent ?? "Yaka Kartları") + ".pdf"
+        panel.nameFieldStringValue = (templateURL?.deletingPathExtension().lastPathComponent ?? "Yaka Kartları")
+            + pdfPurpose.fileSuffix + ".pdf"
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
         let spec = CardSpec(settings: settings)
         let cards = exportCards(Array(people.indices))
         let design = self.design
+        let purpose = pdfPurpose
         let total = cards.count
         isGenerating = true
         progress = 0
@@ -429,7 +433,7 @@ final class AppState: ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async {
             var lastReported = 0
             do {
-                try CardRenderer.exportPDF(to: url, spec: spec, design: design, cards: cards) { done in
+                try CardRenderer.exportPDF(to: url, spec: spec, design: design, purpose: purpose, cards: cards) { done in
                     if done - lastReported >= 5 || done == total {
                         lastReported = done
                         DispatchQueue.main.async { self.progress = Double(done) / Double(total) }
