@@ -1,0 +1,298 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		935C6A383370F9FBDC9953C4 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 774410542EADB361CD14C531 /* AppState.swift */; };
+		78F3AC13D076F26B8AC27EEF /* CardRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C18368C3002E949C42641DC1 /* CardRenderer.swift */; };
+		62ADFAF7EDC910F8379C61C6 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4C8F32E95A9FD25E99B0F8 /* ContentView.swift */; };
+		DF936687CF783086F1C3B7ED /* DesignSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A481EAB3AA30CB4EB8AFDF9 /* DesignSource.swift */; };
+		07D523AA0BD4AB59D6873DAD /* FontCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAC6584C9DC0BA4A2E278693 /* FontCatalog.swift */; };
+		805A6232D3EC900D44609D82 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74A5E9BA8482415525970AE5 /* Models.swift */; };
+		26BA83B7BFB6AE7F45DBD57D /* PreviewCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 231F2E520401068A68D50CA7 /* PreviewCanvas.swift */; };
+		826E867DBFA831B6DE5407C7 /* TurkishText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C10977C2253A9113FE783DA /* TurkishText.swift */; };
+		22A2427B6D70A57AF1BEB90B /* XLSXReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 677A461DC90FF33073D79635 /* XLSXReader.swift */; };
+		19ABAF8DD5C5E84A14308280 /* YakaKartiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C199B867C2DADDC79CE32F8C /* YakaKartiApp.swift */; };
+		5AAC81FFCCB1A9BC070C7552 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = CBC9B16E7E54D49EF9A37424 /* AppIcon.icns */; };
+		053918CDBD0C9FF545AA6F3B /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = D7E7E6CFB1BCE8C6A9C2F392 /* InfoPlist.strings */; };
+		382DF6A6AA0225D5B881F5A9 /* NameOrigin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB30C4E68DEAD16672CBF0E /* NameOrigin.swift */; };
+		8E6D66E33437AD226E15E3F1 /* PagesPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B23DE5E856FC9F15DF54AD2 /* PagesPanel.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		774410542EADB361CD14C531 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		C18368C3002E949C42641DC1 /* CardRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardRenderer.swift; sourceTree = "<group>"; };
+		1A4C8F32E95A9FD25E99B0F8 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		2A481EAB3AA30CB4EB8AFDF9 /* DesignSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSource.swift; sourceTree = "<group>"; };
+		AAC6584C9DC0BA4A2E278693 /* FontCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FontCatalog.swift; sourceTree = "<group>"; };
+		74A5E9BA8482415525970AE5 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		231F2E520401068A68D50CA7 /* PreviewCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewCanvas.swift; sourceTree = "<group>"; };
+		7C10977C2253A9113FE783DA /* TurkishText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurkishText.swift; sourceTree = "<group>"; };
+		677A461DC90FF33073D79635 /* XLSXReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XLSXReader.swift; sourceTree = "<group>"; };
+		C199B867C2DADDC79CE32F8C /* YakaKartiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YakaKartiApp.swift; sourceTree = "<group>"; };
+		428B29EED1634EE1902DFC6B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		CBC9B16E7E54D49EF9A37424 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
+		3EB09BEBF390FA05E0C43841 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		7956FE5BC62358262873304A /* YakaKarti.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YakaKarti.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5FB30C4E68DEAD16672CBF0E /* NameOrigin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NameOrigin.swift; sourceTree = "<group>"; };
+		5B23DE5E856FC9F15DF54AD2 /* PagesPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PagesPanel.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E7A61CFEA03B2D2A3A0D27C7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		6CB36D34074C10A6153CF9BC = {
+			isa = PBXGroup;
+			children = (
+				1BD230A6D0C37B34068B9212 /* YakaKarti */,
+				F87B31BE2C4B238BF80EA2C2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F87B31BE2C4B238BF80EA2C2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7956FE5BC62358262873304A /* YakaKarti.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		1BD230A6D0C37B34068B9212 /* YakaKarti */ = {
+			isa = PBXGroup;
+			children = (
+				774410542EADB361CD14C531 /* AppState.swift */,
+				C18368C3002E949C42641DC1 /* CardRenderer.swift */,
+				1A4C8F32E95A9FD25E99B0F8 /* ContentView.swift */,
+				2A481EAB3AA30CB4EB8AFDF9 /* DesignSource.swift */,
+				AAC6584C9DC0BA4A2E278693 /* FontCatalog.swift */,
+				74A5E9BA8482415525970AE5 /* Models.swift */,
+				231F2E520401068A68D50CA7 /* PreviewCanvas.swift */,
+				7C10977C2253A9113FE783DA /* TurkishText.swift */,
+				677A461DC90FF33073D79635 /* XLSXReader.swift */,
+				C199B867C2DADDC79CE32F8C /* YakaKartiApp.swift */,
+				5FB30C4E68DEAD16672CBF0E /* NameOrigin.swift */,
+				5B23DE5E856FC9F15DF54AD2 /* PagesPanel.swift */,
+				CBC9B16E7E54D49EF9A37424 /* AppIcon.icns */,
+				D7E7E6CFB1BCE8C6A9C2F392 /* InfoPlist.strings */,
+				428B29EED1634EE1902DFC6B /* Info.plist */,
+			);
+			path = YakaKarti;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		42AEFBAE01D2DFD981F7DA7D /* YakaKarti */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 486AEA505A17A1249389F938 /* Build configuration list for PBXNativeTarget "YakaKarti" */;
+			buildPhases = (
+				4BE3BF6C9528F7C4F292F67A /* Sources */,
+				E7A61CFEA03B2D2A3A0D27C7 /* Frameworks */,
+				CCD626E08A8A3DCF380CCDC9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = YakaKarti;
+			productName = YakaKarti;
+			productReference = 7956FE5BC62358262873304A /* YakaKarti.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					42AEFBAE01D2DFD981F7DA7D = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = 8BFEA3FAFA52EA4FAF3C0463 /* Build configuration list for PBXProject "YakaKarti" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = tr;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				tr,
+				Base,
+			);
+			mainGroup = 6CB36D34074C10A6153CF9BC;
+			productRefGroup = F87B31BE2C4B238BF80EA2C2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				42AEFBAE01D2DFD981F7DA7D /* YakaKarti */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		CCD626E08A8A3DCF380CCDC9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5AAC81FFCCB1A9BC070C7552 /* AppIcon.icns in Resources */,
+				053918CDBD0C9FF545AA6F3B /* InfoPlist.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		4BE3BF6C9528F7C4F292F67A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				935C6A383370F9FBDC9953C4 /* AppState.swift in Sources */,
+				78F3AC13D076F26B8AC27EEF /* CardRenderer.swift in Sources */,
+				62ADFAF7EDC910F8379C61C6 /* ContentView.swift in Sources */,
+				DF936687CF783086F1C3B7ED /* DesignSource.swift in Sources */,
+				07D523AA0BD4AB59D6873DAD /* FontCatalog.swift in Sources */,
+				805A6232D3EC900D44609D82 /* Models.swift in Sources */,
+				26BA83B7BFB6AE7F45DBD57D /* PreviewCanvas.swift in Sources */,
+				826E867DBFA831B6DE5407C7 /* TurkishText.swift in Sources */,
+				22A2427B6D70A57AF1BEB90B /* XLSXReader.swift in Sources */,
+				19ABAF8DD5C5E84A14308280 /* YakaKartiApp.swift in Sources */,
+				382DF6A6AA0225D5B881F5A9 /* NameOrigin.swift in Sources */,
+				8E6D66E33437AD226E15E3F1 /* PagesPanel.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		D7E7E6CFB1BCE8C6A9C2F392 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				3EB09BEBF390FA05E0C43841 /* tr */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		A29E99B3621E192E17928B0B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		2D94E7EAB1CAABEC907C8222 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		084559921FC05411F9DBE987 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = YakaKarti/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yakakarti.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		9E1531FB5A68C1039B84A6EA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = YakaKarti/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yakakarti.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		8BFEA3FAFA52EA4FAF3C0463 /* Build configuration list for PBXProject "YakaKarti" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A29E99B3621E192E17928B0B /* Debug */,
+				2D94E7EAB1CAABEC907C8222 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		486AEA505A17A1249389F938 /* Build configuration list for PBXNativeTarget "YakaKarti" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				084559921FC05411F9DBE987 /* Debug */,
+				9E1531FB5A68C1039B84A6EA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}

@@ -1,0 +1,157 @@
+import Foundation
+import CoreGraphics
+import ImageIO
+
+enum DesignError: LocalizedError {
+    case unreadable
+
+    var errorDescription: String? {
+        "Tasarım dosyası açılamadı. PNG, JPG ya da PDF dosyası seçin."
+    }
+}
+
+/// Yüklenen isimsiz tasarım (PNG, JPG ya da PDF'in ilk sayfası).
+final class DesignSource: @unchecked Sendable {
+    enum Kind { case image, pdf }
+
+    let kind: Kind
+    let data: Data
+    let fileName: String
+    /// Görselde piksel; PDF'te nokta (1/72 inç).
+    let pixelSize: CGSize
+    /// Görselin içindeki DPI bilgisi (varsa). PDF için 72.
+    let nativeDPI: Double?
+
+    private let image: CGImage?
+    private let pdfDocument: CGPDFDocument?
+    private let pdfPage: CGPDFPage?
+
+    /// Önizleme ve damlalık için beyaz zemin üstüne çizilmiş raster kopya.
+    private(set) lazy var previewImage: CGImage? = makePreviewImage(maxSide: 2400)
+
+    init(data: Data, fileName: String) throws {
+        self.data = data
+        self.fileName = fileName
+
+        if data.starts(with: Array("%PDF".utf8)) {
+            guard let provider = CGDataProvider(data: data as CFData),
+                  let doc = CGPDFDocument(provider),
+                  let page = doc.page(at: 1) else { throw DesignError.unreadable }
+            kind = .pdf
+            pdfDocument = doc
+            pdfPage = page
+            image = nil
+            let box = page.getBoxRect(.cropBox)
+            let rotated = DesignSource.normalizedRotation(page) % 180 != 0
+            pixelSize = rotated ? CGSize(width: box.height, height: box.width) : box.size
+            nativeDPI = 72
+            return
+        }
+
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil),
+              CGImageSourceGetCount(src) > 0 else { throw DesignError.unreadable }
+
+        var img: CGImage?
+        // JPEG verisini PDF'e yeniden sıkıştırmadan aktarabilmek için JPEG sağlayıcısıyla oluştur.
+        if let type = CGImageSourceGetType(src) as String?, type == "public.jpeg",
+           let provider = CGDataProvider(data: data as CFData) {
+            img = CGImage(jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true,
+                          intent: .defaultIntent)
+        }
+        if img == nil {
+            img = CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+        }
+        guard let cg = img else { throw DesignError.unreadable }
+
+        var dpi: Double?
+        if let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] {
+            let d = (props[kCGImagePropertyDPIWidth] as? NSNumber)?.doubleValue
+            if let d, d > 1 { dpi = d }
+        }
+
+        kind = .image
+        image = cg
+        pdfDocument = nil
+        pdfPage = nil
+        pixelSize = CGSize(width: cg.width, height: cg.height)
+        nativeDPI = dpi
+    }
+
+    /// Tasarımı verilen dikdörtgeni tam dolduracak biçimde çizer (vektör PDF vektör kalır).
+    func draw(in ctx: CGContext, rect: CGRect) {
+        switch kind {
+        case .image:
+            guard let image else { return }
+            ctx.saveGState()
+            ctx.interpolationQuality = .high
+            ctx.draw(image, in: rect)
+            ctx.restoreGState()
+        case .pdf:
+            guard let page = pdfPage else { return }
+            let box = page.getBoxRect(.cropBox)
+            let rot = DesignSource.normalizedRotation(page)
+            let eff = rot % 180 == 0 ? box.size : CGSize(width: box.height, height: box.width)
+            guard eff.width > 0, eff.height > 0 else { return }
+            ctx.saveGState()
+            ctx.clip(to: rect)
+            ctx.translateBy(x: rect.minX, y: rect.minY)
+            ctx.scaleBy(x: rect.width / eff.width, y: rect.height / eff.height)
+            switch rot {
+            case 90:
+                ctx.translateBy(x: 0, y: eff.height)
+                ctx.rotate(by: -.pi / 2)
+            case 180:
+                ctx.translateBy(x: eff.width, y: eff.height)
+                ctx.rotate(by: .pi)
+            case 270:
+                ctx.translateBy(x: eff.width, y: 0)
+                ctx.rotate(by: .pi / 2)
+            default:
+                break
+            }
+            ctx.translateBy(x: -box.minX, y: -box.minY)
+            ctx.clip(to: box)
+            ctx.drawPDFPage(page)
+            ctx.restoreGState()
+        }
+    }
+
+    private static func normalizedRotation(_ page: CGPDFPage) -> Int {
+        ((Int(page.rotationAngle) % 360) + 360) % 360
+    }
+
+    private func makePreviewImage(maxSide: CGFloat) -> CGImage? {
+        let longest = max(pixelSize.width, pixelSize.height)
+        guard longest > 0 else { return nil }
+        let scale: CGFloat = kind == .pdf ? maxSide / longest : min(1, maxSide / longest)
+        let w = max(1, Int((pixelSize.width * scale).rounded()))
+        let h = max(1, Int((pixelSize.height * scale).rounded()))
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        draw(in: ctx, rect: CGRect(x: 0, y: 0, width: w, height: h))
+        return ctx.makeImage()
+    }
+
+    /// Önizleme görselinde (0…1, sol üst başlangıçlı) noktadaki rengi "#RRGGBB" olarak verir.
+    func colorHex(atNormalized p: CGPoint) -> String? {
+        guard let img = previewImage else { return nil }
+        let px = min(max(Int(p.x * CGFloat(img.width)), 0), img.width - 1)
+        let pyTop = min(max(Int(p.y * CGFloat(img.height)), 0), img.height - 1)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let ok: Bool = pixel.withUnsafeMutableBytes { buf in
+            guard let ctx = CGContext(data: buf.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
+                                      bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            // İstenen pikseli (0,0)'a getirecek biçimde çiz.
+            let yFromBottom = img.height - 1 - pyTop
+            ctx.interpolationQuality = .none
+            ctx.draw(img, in: CGRect(x: -px, y: -yFromBottom, width: img.width, height: img.height))
+            return true
+        }
+        guard ok else { return nil }
+        return String(format: "#%02X%02X%02X", pixel[0], pixel[1], pixel[2])
+    }
+}
