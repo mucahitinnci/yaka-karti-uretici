@@ -131,38 +131,68 @@ enum XLSXReader {
         return SheetParser.parse(try zip.extract(sheetPath), sharedStrings: sharedStrings)
     }
 
-    /// Ad Soyad / Unvan listesini okur. Başlık satırını ve boş satırları atlar.
+    /// Ad Soyad / Unvan / (varsa) Kurum listesini okur. Başlık satırını ve boş satırları atlar.
     static func readPeople(from url: URL) throws -> [Person] {
         let rows = try readFirstSheet(data: try Data(contentsOf: url))
         var people: [Person] = []
-        for (index, row) in rows.enumerated() {
-            let name = TurkishText.clean(row.count > 0 ? row[0] : "")
-            let title = TurkishText.clean(row.count > 1 ? row[1] : "")
+        for row in rows.dropFirst(firstPersonRow(rows)) {
+            let name = cell(row, 0), title = cell(row, 1)
             if name.isEmpty && title.isEmpty { continue }
-            if people.isEmpty && isHeader(name: name, title: title) && index == firstNonEmptyIndex(rows) {
-                continue
-            }
-            people.append(Person(name: name, title: title))
+            people.append(Person(name: name, title: title, org: cell(row, 2)))
+        }
+        if !isOrganizationColumn(people.map(\.org)) {
+            for i in people.indices { people[i].org = "" }
         }
         return people
     }
 
-    private static func firstNonEmptyIndex(_ rows: [[String]]) -> Int {
-        rows.firstIndex { row in row.prefix(2).contains { !TurkishText.clean($0).isEmpty } } ?? 0
+    /// Üçüncü sütun telefon, e-posta, tarih ya da numara ise karta basılmaz.
+    static func isOrganizationColumn(_ values: [String]) -> Bool {
+        let filled = values.filter { !$0.isEmpty }
+        let personal = filled.filter { v in
+            v.contains("@") || v.filter(\.isNumber).count > v.filter(\.isLetter).count
+        }
+        return personal.count * 2 < filled.count
     }
 
-    static func isHeader(name: String, title: String) -> Bool {
-        let n = TurkishText.searchKey(name).replacingOccurrences(of: "-", with: " ")
-        let t = TurkishText.searchKey(title)
-        let nameHeaders: Set<String> = [
-            "ad soyad", "adsoyad", "ad soyadi", "adi soyadi", "adi soyad", "ad ve soyad", "ad ve soyadi",
-            "isim", "isim soyisim", "isim soyad", "ad", "adi", "name", "full name", "katilimci", "katilimci adi",
-        ]
-        let titleHeaders: Set<String> = [
-            "unvan", "unvani", "gorev", "gorevi", "pozisyon", "title", "kurum", "unvan / kurum",
-        ]
-        return nameHeaders.contains(n) || titleHeaders.contains(t)
+    /// Kişilerin başladığı satır. Sütun başlığı ("Ad Soyad", "الاسم"…) ilk dolu satırlardan birindeyse,
+    /// o satır ve üstündeki liste adı/açıklama satırları atlanır.
+    private static func firstPersonRow(_ rows: [[String]]) -> Int {
+        let filled = rows.indices.filter { !cell(rows[$0], 0).isEmpty || !cell(rows[$0], 1).isEmpty }.prefix(8)
+        for (order, i) in filled.enumerated() {
+            let name = cell(rows[i], 0), title = cell(rows[i], 1)
+            // Alt satırlarda yanlışlıkla kişi atlanmasın diye isim sütununun başlığı aranır.
+            if isNameHeader(name) || (order == 0 && isTitleHeader(title)) { return i + 1 }
+        }
+        return 0
     }
+
+    private static func cell(_ row: [String], _ column: Int) -> String {
+        column < row.count ? TurkishText.meaningful(TurkishText.clean(row[column])) : ""
+    }
+
+    private static func headerKey(_ s: String) -> String {
+        let key = TurkishText.searchKey(s).folding(options: [.diacriticInsensitive, .widthInsensitive], locale: nil)
+            .map { "أإآٱ".contains($0) ? "ا" : $0.isLetter || $0.isNumber ? String($0) : " " }.joined()
+        return TurkishText.clean(key)
+    }
+
+    static func isNameHeader(_ s: String) -> Bool { nameHeaders.contains(headerKey(s)) }
+    static func isTitleHeader(_ s: String) -> Bool { titleHeaders.contains(headerKey(s)) }
+
+    private static let nameHeaders: Set<String> = [
+        "ad soyad", "adsoyad", "ad soyadi", "adi soyadi", "adi soyad", "ad ve soyad", "ad ve soyadi", "adi ve soyadi",
+        "isim", "isim soyisim", "isim soyad", "isim soyadi", "ismi", "ad", "adi", "katilimci", "katilimci adi", "davetli",
+        "davetli adi", "misafir", "misafir adi",
+        "name", "full name", "name surname", "name and surname", "first and last name", "guest", "guest name", "participant",
+        "الاسم", "اسم", "الاسم الكامل", "الاسم كاملا", "الاسم الثلاثي", "الاسم واللقب", "الاسم والكنية", "الاسم والشهرة",
+        "اسم المدعو", "اسم الضيف", "اسم المشارك", "الاسماء",
+    ]
+    private static let titleHeaders: Set<String> = [
+        "unvan", "unvani", "gorev", "gorevi", "pozisyon", "kurum", "unvan kurum", "meslek",
+        "title", "job title", "position", "role",
+        "المسمى الوظيفي", "الوظيفة", "المنصب", "الصفة", "اللقب", "اللقب الوظيفي", "المهنة",
+    ]
 
     private static func firstSheetPath(_ zip: ZipArchive) throws -> String {
         if zip.contains("xl/workbook.xml"), zip.contains("xl/_rels/workbook.xml.rels") {
@@ -363,7 +393,7 @@ private final class SheetParser: NSObject, XMLParserDelegate {
             } else {
                 text = XLSXReader.unescapeOOXML(value)
             }
-            if cellColumn < 2 { row[cellColumn] = text }
+            if cellColumn < 3 { row[cellColumn] = text }
         case "row":
             let maxCol = (row.keys.max() ?? -1)
             rows.append(maxCol < 0 ? [] : (0...maxCol).map { row[$0] ?? "" })

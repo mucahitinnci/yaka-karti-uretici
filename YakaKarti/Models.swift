@@ -1,10 +1,11 @@
 import Foundation
 import CoreGraphics
 
-/// Kartta yer alan iki metin alanı.
+/// Kartta yukarıdan aşağıya yer alan metin alanları. Kurum isteğe bağlıdır.
 enum CardField: String, Codable, CaseIterable, Identifiable {
     case name
     case title
+    case org
 
     var id: String { rawValue }
 
@@ -12,6 +13,7 @@ enum CardField: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .name: return "İsim"
         case .title: return "Unvan"
+        case .org: return "Kurum"
         }
     }
 }
@@ -35,7 +37,19 @@ enum LetterCase: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// Bir metin alanının (isim ya da unvan) stili.
+/// Bir kartın üzerinde görünen metinler.
+struct CardText: Equatable {
+    var name: String
+    var title: String
+    var org = ""
+
+    subscript(field: CardField) -> String {
+        switch field { case .name: return name; case .title: return title; case .org: return org }
+    }
+    var isEmpty: Bool { name.isEmpty && title.isEmpty && org.isEmpty }
+}
+
+/// Bir metin alanının (isim, unvan ya da kurum) stili.
 struct FieldStyle: Codable, Equatable {
     /// Seçili ağırlığın PostScript adı (ör. "HelveticaNeue-Bold").
     var fontName: String
@@ -74,16 +88,26 @@ enum VAlign: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// PDF'in kullanım amacı.
-enum PDFPurpose: String, CaseIterable, Identifiable {
-    case print, digital
+/// Kartların hangi biçimde kaydedileceği.
+enum OutputKind: String, CaseIterable, Identifiable {
+    case print, digital, jpg
     var id: String { rawValue }
-    var label: String { self == .print ? "Baskı" : "Dijital" }
-    var summary: String {
-        self == .print ? "tam kalite, matbaaya uygun" : "küçük dosya, WhatsApp ve e-posta için"
+    var label: String {
+        switch self { case .print: return "PDF · Baskı için"; case .digital: return "PDF · Dijital için"; case .jpg: return "JPG" }
     }
-    /// Önerilen dosya adına eklenir; baskı dosyasının üzerine yazılmasını önler.
-    var fileSuffix: String { self == .print ? "" : " - Dijital" }
+    var summary: String {
+        switch self {
+        case .print: return "Matbaa için tek dosya. Baskı renkleri (CMYK), tam kalite."
+        case .digital: return "WhatsApp ve e-posta için tek, küçük dosya. Ekran renkleri."
+        case .jpg: return "Yeni bir klasöre her kişi için ayrı resim."
+        }
+    }
+    var symbol: String {
+        switch self { case .print: return "printer"; case .digital: return "paperplane"; case .jpg: return "photo.on.rectangle" }
+    }
+    var fileExtension: String { self == .jpg ? "jpg" : "pdf" }
+    /// Önerilen dosya adına eklenir; türler birbirinin üzerine yazılmaz.
+    var fileSuffix: String { self == .print ? " - Baskı" : self == .digital ? " - Dijital" : "" }
 }
 
 /// Kart üzerinde 0…1 aralığında, sol üst köşe başlangıçlı dikdörtgen.
@@ -105,21 +129,44 @@ struct TemplateSettings: Codable, Equatable {
     var fontFamily: String
     var nameStyle: FieldStyle
     var titleStyle: FieldStyle
+    var orgStyle: FieldStyle
     var hAlign: HAlign = .center
     var vAlign: VAlign = .middle
 
+    /// Alanın stili. Punto, isim > unvan > kurum farkı gözle görülsün diye üst sınırla döner.
     func style(for field: CardField) -> FieldStyle {
-        field == .name ? nameStyle : titleStyle
+        var s: FieldStyle
+        switch field { case .name: s = nameStyle; case .title: s = titleStyle; case .org: s = orgStyle }
+        if let limit = sizeLimit(for: field) { s.fontSize = min(s.fontSize, limit) }
+        return s
+    }
+
+    /// Unvan ismin en çok %60'ı, kurum unvanın en çok %80'i kadar olabilir.
+    func sizeLimit(for field: CardField) -> Double? {
+        switch field {
+        case .name: return nil
+        case .title: return max(1, (nameStyle.fontSize * 0.6).rounded())
+        case .org: return max(1, (style(for: .title).fontSize * 0.8).rounded())
+        }
     }
 
     mutating func setStyle(_ style: FieldStyle, for field: CardField) {
-        if field == .name { nameStyle = style } else { titleStyle = style }
+        switch field { case .name: nameStyle = style; case .title: titleStyle = style; case .org: orgStyle = style }
+    }
+
+    /// Kurum stili belirlenmemişse unvanla aynı görünüm, daha küçük punto.
+    static func orgStyle(from title: FieldStyle) -> FieldStyle {
+        var s = title
+        s.fontSize = max(1, (title.fontSize * 0.78).rounded())
+        return s
     }
 
     static func makeDefault() -> TemplateSettings {
         let family = FontCatalog.defaultFamily
         let bold = FontCatalog.closestMember(in: family, toWeight: 9, italic: false)
         let regular = FontCatalog.closestMember(in: family, toWeight: 5, italic: false)
+        let title = FieldStyle(fontName: regular?.postScriptName ?? "Helvetica",
+                               fontSize: 16, colorHex: "#333333", letterCase: .asIs, tracking: 0, wrap: true)
         return TemplateSettings(
             widthMM: 90,
             heightMM: 130,
@@ -129,9 +176,8 @@ struct TemplateSettings: Codable, Equatable {
             nameStyle: FieldStyle(fontName: bold?.postScriptName ?? "Helvetica-Bold",
                                   fontSize: 28, colorHex: "#000000", letterCase: .asIs,
                                   tracking: 0, wrap: true),
-            titleStyle: FieldStyle(fontName: regular?.postScriptName ?? "Helvetica",
-                                   fontSize: 16, colorHex: "#333333", letterCase: .asIs,
-                                   tracking: 0, wrap: true)
+            titleStyle: title,
+            orgStyle: orgStyle(from: title)
         )
     }
 }
@@ -147,6 +193,7 @@ extension TemplateSettings {
         fontFamily = try c.decode(String.self, forKey: .fontFamily)
         nameStyle = try c.decode(FieldStyle.self, forKey: .nameStyle)
         titleStyle = try c.decode(FieldStyle.self, forKey: .titleStyle)
+        orgStyle = try c.decodeIfPresent(FieldStyle.self, forKey: .orgStyle) ?? TemplateSettings.orgStyle(from: titleStyle)
         hAlign = try c.decodeIfPresent(HAlign.self, forKey: .hAlign) ?? .center
         vAlign = try c.decodeIfPresent(VAlign.self, forKey: .vAlign) ?? .middle
     }
@@ -169,28 +216,52 @@ struct Person: Identifiable, Codable {
     let id = UUID()
     var name: String
     var title: String
+    var org = ""
     /// Kullanıcının yalnızca bu kart için yazdığı metin. Harf dönüşümü bunun üzerine de uygulanır.
     var nameOverride: String?
     var titleOverride: String?
+    var orgOverride: String?
     /// "Yeni Sayfa" ile elle eklenen kişi.
     var isManual = false
 
     /// Kimlik (id) kaydedilmez; dosyadan okunan her kişi yeni bir kimlik alır.
-    private enum CodingKeys: String, CodingKey { case name, title, nameOverride, titleOverride, isManual }
+    private enum CodingKeys: String, CodingKey {
+        case name, title, org, nameOverride, titleOverride, orgOverride, isManual
+    }
 
     /// Kimlik dışında aynı içeriğe sahip mi?
     func hasSameContent(as o: Person) -> Bool {
-        name == o.name && title == o.title && nameOverride == o.nameOverride
-            && titleOverride == o.titleOverride && isManual == o.isManual
+        isManual == o.isManual && CardField.allCases.allSatisfy { raw($0) == o.raw($0) && override($0) == o.override($0) }
     }
 
-    var isEmpty: Bool { (nameOverride ?? name).isEmpty && (titleOverride ?? title).isEmpty }
+    var isEmpty: Bool { CardField.allCases.allSatisfy { (override($0) ?? raw($0)).isEmpty } }
 
-    func raw(_ field: CardField) -> String { field == .name ? name : title }
-    func override(_ field: CardField) -> String? { field == .name ? nameOverride : titleOverride }
+    func raw(_ field: CardField) -> String {
+        switch field { case .name: return name; case .title: return title; case .org: return org }
+    }
+    func override(_ field: CardField) -> String? {
+        switch field { case .name: return nameOverride; case .title: return titleOverride; case .org: return orgOverride }
+    }
 
+    mutating func setRaw(_ value: String, for field: CardField) {
+        switch field { case .name: name = value; case .title: title = value; case .org: org = value }
+    }
     mutating func setOverride(_ value: String?, for field: CardField) {
-        if field == .name { nameOverride = value } else { titleOverride = value }
+        switch field { case .name: nameOverride = value; case .title: titleOverride = value; case .org: orgOverride = value }
+    }
+}
+
+extension Person {
+    /// 1.7'den önceki şablonlarda kurum yoktur.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(name: try c.decode(String.self, forKey: .name),
+                  title: try c.decode(String.self, forKey: .title),
+                  org: try c.decodeIfPresent(String.self, forKey: .org) ?? "",
+                  nameOverride: try c.decodeIfPresent(String.self, forKey: .nameOverride),
+                  titleOverride: try c.decodeIfPresent(String.self, forKey: .titleOverride),
+                  orgOverride: try c.decodeIfPresent(String.self, forKey: .orgOverride),
+                  isManual: try c.decodeIfPresent(Bool.self, forKey: .isManual) ?? false)
     }
 }
 

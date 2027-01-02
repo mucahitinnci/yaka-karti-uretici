@@ -27,7 +27,7 @@ struct YakaKartiApp: App {
                     .keyboardShortcut("s")
             }
             CommandGroup(replacing: .help) {
-                Button("Nasıl Kullanılır?") { state.showHelp = true }
+                Button("Nasıl Kullanılır?") { state.sheet = .help }
                     .keyboardShortcut("?")
             }
         }

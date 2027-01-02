@@ -18,9 +18,13 @@
 		22A2427B6D70A57AF1BEB90B /* XLSXReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 677A461DC90FF33073D79635 /* XLSXReader.swift */; };
 		19ABAF8DD5C5E84A14308280 /* YakaKartiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C199B867C2DADDC79CE32F8C /* YakaKartiApp.swift */; };
 		5AAC81FFCCB1A9BC070C7552 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = CBC9B16E7E54D49EF9A37424 /* AppIcon.icns */; };
+		3E7A1C95D2B84F60A9C4E1B7 /* Sablon.icns in Resources */ = {isa = PBXBuildFile; fileRef = A4D92F6B08E34C71B5F7D03C /* Sablon.icns */; };
 		053918CDBD0C9FF545AA6F3B /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = D7E7E6CFB1BCE8C6A9C2F392 /* InfoPlist.strings */; };
 		382DF6A6AA0225D5B881F5A9 /* NameOrigin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB30C4E68DEAD16672CBF0E /* NameOrigin.swift */; };
 		C4E2B7F1086D4A9395F0A6B8 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C0D5E93B24F68A0E1D3C5 /* UpdateChecker.swift */; };
+		E8135C9D7F2A4B60914DC3A7 /* PrintColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D9F4B7AC6E15038B7D4A1F0 /* PrintColor.swift */; };
+		5F3A8C1E6B0D4972A4E7D2B9 /* Sheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91B6E0D3F5A74C2E8D0B7F16 /* Sheets.swift */; };
+		6C2E9A41B7D3485FA0E6C8D5 /* ColorChooser.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8D07F3E2A964C15E3F1A6D4 /* ColorChooser.swift */; };
 		8E6D66E33437AD226E15E3F1 /* PagesPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B23DE5E856FC9F15DF54AD2 /* PagesPanel.swift */; };
 /* End PBXBuildFile section */
 
@@ -37,10 +41,14 @@
 		C199B867C2DADDC79CE32F8C /* YakaKartiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YakaKartiApp.swift; sourceTree = "<group>"; };
 		428B29EED1634EE1902DFC6B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		CBC9B16E7E54D49EF9A37424 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
+		A4D92F6B08E34C71B5F7D03C /* Sablon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Sablon.icns; sourceTree = "<group>"; };
 		3EB09BEBF390FA05E0C43841 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		7956FE5BC62358262873304A /* YakaKarti.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YakaKarti.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5FB30C4E68DEAD16672CBF0E /* NameOrigin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NameOrigin.swift; sourceTree = "<group>"; };
 		7A1C0D5E93B24F68A0E1D3C5 /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
+		2D9F4B7AC6E15038B7D4A1F0 /* PrintColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrintColor.swift; sourceTree = "<group>"; };
+		91B6E0D3F5A74C2E8D0B7F16 /* Sheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sheets.swift; sourceTree = "<group>"; };
+		B8D07F3E2A964C15E3F1A6D4 /* ColorChooser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorChooser.swift; sourceTree = "<group>"; };
 		5B23DE5E856FC9F15DF54AD2 /* PagesPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PagesPanel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -86,8 +94,12 @@
 				C199B867C2DADDC79CE32F8C /* YakaKartiApp.swift */,
 				5FB30C4E68DEAD16672CBF0E /* NameOrigin.swift */,
 				7A1C0D5E93B24F68A0E1D3C5 /* UpdateChecker.swift */,
+				2D9F4B7AC6E15038B7D4A1F0 /* PrintColor.swift */,
+				91B6E0D3F5A74C2E8D0B7F16 /* Sheets.swift */,
+				B8D07F3E2A964C15E3F1A6D4 /* ColorChooser.swift */,
 				5B23DE5E856FC9F15DF54AD2 /* PagesPanel.swift */,
 				CBC9B16E7E54D49EF9A37424 /* AppIcon.icns */,
+				A4D92F6B08E34C71B5F7D03C /* Sablon.icns */,
 				D7E7E6CFB1BCE8C6A9C2F392 /* InfoPlist.strings */,
 				428B29EED1634EE1902DFC6B /* Info.plist */,
 			);
@@ -153,6 +165,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				5AAC81FFCCB1A9BC070C7552 /* AppIcon.icns in Resources */,
+				3E7A1C95D2B84F60A9C4E1B7 /* Sablon.icns in Resources */,
 				053918CDBD0C9FF545AA6F3B /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -176,6 +189,9 @@
 				19ABAF8DD5C5E84A14308280 /* YakaKartiApp.swift in Sources */,
 				382DF6A6AA0225D5B881F5A9 /* NameOrigin.swift in Sources */,
 				C4E2B7F1086D4A9395F0A6B8 /* UpdateChecker.swift in Sources */,
+				E8135C9D7F2A4B60914DC3A7 /* PrintColor.swift in Sources */,
+				5F3A8C1E6B0D4972A4E7D2B9 /* Sheets.swift in Sources */,
+				6C2E9A41B7D3485FA0E6C8D5 /* ColorChooser.swift in Sources */,
 				8E6D66E33437AD226E15E3F1 /* PagesPanel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -42,10 +42,10 @@ struct TextStyle {
     var tracking: CGFloat
     var wrap: Bool
 
-    init(_ s: FieldStyle) {
+    init(_ s: FieldStyle, cmyk: Bool = false) {
         fontName = s.fontName
         size = CGFloat(s.fontSize)
-        color = HexColor.cgColor(s.colorHex)
+        color = cmyk ? PrintColor.cgColor(s.colorHex) : HexColor.cgColor(s.colorHex)
         tracking = CGFloat(s.tracking)
         wrap = s.wrap
     }
@@ -100,8 +100,11 @@ enum TextFitter {
         let hasInk = !ink.isNull && !ink.isEmpty
         let minX = hasInk ? ink.minX : 0
         let maxX = hasInk ? ink.maxX : max(0, width)
-        let top = max(ascent, hasInk ? ink.maxY : 0)
-        let bottom = max(descent, hasInk ? -ink.minY : 0)
+        // Bazı fontların satır boşluğu çok geniştir; harf yüksekliğine göre sınırlanır. Gerçek mürekkep
+        // her zaman kutunun içinde kaldığı için satırlar birbirine değmez.
+        let cap = CTFontGetCapHeight(CTFontCreateWithName(style.fontName as CFString, size, nil))
+        let top = max(min(ascent, cap * 1.35), hasInk ? ink.maxY : 0)
+        let bottom = max(min(descent, size * 0.2), hasInk ? -ink.minY : 0)
         return LineBox(line: line, minX: minX, maxX: maxX, top: top, bottom: bottom)
     }
 
@@ -113,13 +116,16 @@ enum TextFitter {
         boxes(b).map(\.width).max() ?? 0
     }
 
-    /// İsim ile unvan arasındaki boşluk.
-    private static func gap(_ blocks: [Block]) -> CGFloat {
-        blocks.count == 2 ? blocks[1].size * 0.35 : 0
-    }
+    /// Alttaki alanla arasındaki boşluk; küçük tutulur ama hiçbir zaman sıfır olmaz.
+    private static func gap(before block: Block) -> CGFloat { block.size * 0.12 }
+
+    /// İki satıra bölünen metnin satırları arasındaki boşluk; harfler birbirine değmesin.
+    private static func lineGap(_ block: Block) -> CGFloat { block.size * 0.05 }
 
     private static func totalHeight(_ blocks: [Block]) -> CGFloat {
-        blocks.reduce(0) { $0 + boxes($1).reduce(0) { $0 + $1.height } } + gap(blocks)
+        blocks.enumerated().reduce(0) { sum, b in
+            sum + boxes(b.element).reduce(0) { $0 + $1.height } + lineGap(b.element) * CGFloat(b.element.lines.count - 1) + (b.offset > 0 ? gap(before: b.element) : 0)
+        }
     }
 
     /// Metni iki satıra en dengeli biçimde böler.
@@ -137,14 +143,14 @@ enum TextFitter {
         return best
     }
 
-    /// İsim (üstte) ve unvanı (altta) alanın içine, ortalı ve taşmadan yerleştirir.
-    static func layout(name: String, title: String, nameStyle: TextStyle, titleStyle: TextStyle,
+    /// Alanları (isim, unvan, kurum) yukarıdan aşağıya, taşmadan ve üst üste binmeden yerleştirir.
+    static func layout(_ fields: [(text: String, style: TextStyle)],
                        in area: CGRect, hAlign: HAlign = .center, vAlign: VAlign = .middle) -> [PlacedLine] {
         let W = area.width, H = area.height
         guard W > 0, H > 0 else { return [] }
 
         var blocks: [Block] = []
-        for (text, style) in [(name, nameStyle), (title, titleStyle)] where !text.isEmpty {
+        for (text, style) in fields where !text.isEmpty {
             var block = Block(lines: [text], style: style, size: max(style.size, minimumSize))
             // 1) Genişliğe sığmıyorsa ve izinliyse önce iki satıra böl.
             if style.wrap, width(block) > W,
@@ -157,11 +163,19 @@ enum TextFitter {
             while width(block) > W && block.size > minimumSize {
                 block.size = max(minimumSize, block.size * 0.98)
             }
+            // Üstteki alan küçüldüyse alttaki de aynı oranda küçülür; aralarındaki fark korunur.
+            if let above = blocks.last, style.size < above.style.size {
+                block.size = max(minimumSize, min(block.size, above.size * style.size / above.style.size))
+                if block.lines.count == 2 {
+                    let single = Block(lines: [text], style: style, size: block.size)
+                    if width(single) <= W { block = single }
+                }
+            }
             blocks.append(block)
         }
         guard !blocks.isEmpty else { return [] }
 
-        // 3) Yükseklik: ikisi birlikte sığmıyorsa oranlı küçült.
+        // 3) Yükseklik: hepsi birlikte sığmıyorsa oranlı küçült.
         let h = totalHeight(blocks)
         if h > H {
             let k = H / h
@@ -181,8 +195,9 @@ enum TextFitter {
         }
         var placed: [PlacedLine] = []
         for (bi, block) in blocks.enumerated() {
-            if bi == 1 { cursorTop -= gap(blocks) }
-            for lb in boxes(block) {
+            if bi > 0 { cursorTop -= gap(before: block) }
+            for (li, lb) in boxes(block).enumerated() {
+                if li > 0 { cursorTop -= lineGap(block) }
                 let baseline = cursorTop - lb.top
                 let x: CGFloat
                 switch hAlign {
@@ -216,48 +231,55 @@ enum TextFitter {
 struct CardSpec {
     let size: CGSize
     let textArea: CGRect
-    let nameStyle: TextStyle
-    let titleStyle: TextStyle
+    let styles: [CardField: TextStyle]
     let hAlign: HAlign
     let vAlign: VAlign
 
-    init(settings: TemplateSettings) {
+    init(settings: TemplateSettings, kind: OutputKind = .digital) {
         size = CGSize(width: Units.mmToPt(settings.widthMM), height: Units.mmToPt(settings.heightMM))
         let a = settings.textArea
         textArea = CGRect(x: CGFloat(a.x) * size.width,
                           y: (1 - CGFloat(a.y) - CGFloat(a.h)) * size.height,
                           width: CGFloat(a.w) * size.width,
                           height: CGFloat(a.h) * size.height)
-        nameStyle = TextStyle(settings.nameStyle)
-        titleStyle = TextStyle(settings.titleStyle)
+        styles = Dictionary(uniqueKeysWithValues: CardField.allCases.map {
+            ($0, TextStyle(settings.style(for: $0), cmyk: kind == .print))
+        })
         hAlign = settings.hAlign
         vAlign = settings.vAlign
     }
 
-    func layout(name: String, title: String) -> [PlacedLine] {
-        TextFitter.layout(name: name, title: title, nameStyle: nameStyle, titleStyle: titleStyle, in: textArea,
+    func layout(_ text: CardText) -> [PlacedLine] {
+        TextFitter.layout(CardField.allCases.map { (text[$0], styles[$0]!) }, in: textArea,
                          hAlign: hAlign, vAlign: vAlign)
     }
 }
 
 enum PDFExportError: LocalizedError {
     case cannotCreate
-    var errorDescription: String? { "PDF dosyası oluşturulamadı. Başka bir konuma kaydetmeyi deneyin." }
+    var errorDescription: String? { "Dosya oluşturulamadı. Başka bir konuma kaydetmeyi deneyin." }
 }
 
 enum CardRenderer {
     /// Tüm kartları tek PDF'e yazar; her sayfa bir kart, sayfa boyutu kart ölçüsü.
     /// Aynı arka plan nesnesi her sayfada çizildiği için PDF'e bir kez gömülür.
-    /// Dijitalde tasarımın küçük kopyası kullanılır; metin iki türde de vektördür.
-    static func exportPDF(to url: URL, spec: CardSpec, design original: DesignSource?, purpose: PDFPurpose = .print,
-                          cards: [(name: String, title: String)],
+    /// Baskıda tasarım ve metin CMYK'dır; dijitalde tasarımın küçük kopyası kullanılır. Metin hep vektördür.
+    static func exportPDF(to url: URL, settings: TemplateSettings, design original: DesignSource?, kind: OutputKind,
+                          cards: [CardText],
                           progress: (Int) -> Void) throws {
-        let design = purpose == .digital ? original?.digitalCopy() : original
+        let spec = CardSpec(settings: settings, kind: kind)
+        let design = kind == .print ? original?.printCopy() : original?.digitalCopy()
         var mediaBox = CGRect(origin: .zero, size: spec.size)
-        let info: [CFString: Any] = [
+        var info: [CFString: Any] = [
             kCGPDFContextCreator: "Yaka Kartı Üretici",
             kCGPDFContextTitle: url.deletingPathExtension().lastPathComponent,
         ]
+        var pageInfo: [CFString: Any] = [:]
+        if kind == .print {
+            info[kCGPDFContextOutputIntent] = PrintColor.outputIntent
+            let box = Data(bytes: &mediaBox, count: MemoryLayout<CGRect>.size) as CFData
+            pageInfo = [kCGPDFContextTrimBox: box, kCGPDFContextBleedBox: box]
+        }
         guard let ctx = CGContext(url as CFURL, mediaBox: &mediaBox, info as CFDictionary) else {
             throw PDFExportError.cannotCreate
         }
@@ -266,7 +288,7 @@ enum CardRenderer {
         var background: CGLayer?
         for (i, card) in cards.enumerated() {
             autoreleasepool {
-                ctx.beginPDFPage(nil)
+                ctx.beginPDFPage(pageInfo as CFDictionary)
                 if let design {
                     if background == nil, let layer = CGLayer(ctx, size: mediaBox.size, auxiliaryInfo: nil),
                        let lctx = layer.context {
@@ -279,11 +301,103 @@ enum CardRenderer {
                         design.draw(in: ctx, rect: mediaBox)
                     }
                 }
-                TextFitter.draw(spec.layout(name: card.name, title: card.title), in: ctx)
+                TextFitter.draw(spec.layout(card), in: ctx)
                 ctx.endPDFPage()
             }
             progress(i + 1)
         }
         ctx.closePDF()
+    }
+
+    // MARK: JPG
+
+    /// Her kartı klasöre ayrı bir JPG olarak yazar. İlerleme herhangi bir iş parçacığından bildirilir.
+    static func exportJPGs(to folder: URL, settings: TemplateSettings, design: DesignSource?,
+                           cards: [CardText], progress: @escaping (Int) -> Void) throws {
+        let painter = try JPGPainter(settings: settings, design: design)
+        let names = fileNames(for: cards.map(\.name))
+        let lock = NSLock()
+        var done = 0
+        var failure: Error?
+        DispatchQueue.concurrentPerform(iterations: cards.count) { i in
+            lock.lock(); let stop = failure != nil; lock.unlock()
+            if stop { return }
+            autoreleasepool {
+                do {
+                    try painter.jpeg(cards[i])
+                        .write(to: folder.appendingPathComponent(names[i] + ".jpg"), options: .withoutOverwriting)
+                    lock.lock(); done += 1; let n = done; lock.unlock()
+                    progress(n)
+                } catch {
+                    lock.lock(); failure = failure ?? error; lock.unlock()
+                }
+            }
+        }
+        if let failure { throw failure }
+    }
+
+    static func exportJPG(to url: URL, settings: TemplateSettings, design: DesignSource?,
+                          card: CardText) throws {
+        try JPGPainter(settings: settings, design: design).jpeg(card)
+            .write(to: url, options: .atomic)
+    }
+
+    /// Kişi adından dosya adı; aynı isimler "Ad 2", "Ad 3" olur (macOS büyük/küçük harf ayırmaz).
+    static func fileNames(for names: [String]) -> [String] {
+        var used = Set<String>()
+        return names.enumerated().map { i, name in
+            var base = name.components(separatedBy: CharacterSet(charactersIn: "/\\:*?\"<>|").union(.controlCharacters).union(.newlines))
+                .joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+            base = String(base.prefix(80))
+            if base.isEmpty { base = "Kart \(i + 1)" }
+            var candidate = base, n = 2
+            while !used.insert(candidate.folding(options: .caseInsensitive, locale: nil)).inserted {
+                candidate = "\(base) \(n)"; n += 1
+            }
+            return candidate
+        }
+    }
+}
+
+/// Kartları sRGB JPG'ye çizer; arka plan bir kez hazırlanır.
+private final class JPGPainter: @unchecked Sendable {
+    private let spec: CardSpec
+    private let width: Int, height: Int
+    private let scale: CGFloat
+    private let background: CGImage
+    private static let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
+
+    init(settings: TemplateSettings, design: DesignSource?) throws {
+        spec = CardSpec(settings: settings, kind: .jpg)
+        let longest = max(spec.size.width, spec.size.height)
+        guard longest > 0 else { throw PDFExportError.cannotCreate }
+        // Uzun kenar tasarımın pikseli kadar, ama 2000–3000 arasında: yazı net, dosya makul.
+        let native = design.map { $0.kind == .image ? max($0.pixelSize.width, $0.pixelSize.height) : 0 } ?? 0
+        scale = min(max(native, 2000), 3000) / longest
+        width = max(1, Int((spec.size.width * scale).rounded()))
+        height = max(1, Int((spec.size.height * scale).rounded()))
+        guard let ctx = JPGPainter.context(width, height) else { throw PDFExportError.cannotCreate }
+        let full = CGRect(x: 0, y: 0, width: width, height: height)
+        ctx.setFillColor(CGColor(colorSpace: JPGPainter.srgb, components: [1, 1, 1, 1])!)
+        ctx.fill(full)
+        design?.draw(in: ctx, rect: full)
+        guard let image = ctx.makeImage() else { throw PDFExportError.cannotCreate }
+        background = image
+    }
+
+    private static func context(_ w: Int, _ h: Int) -> CGContext? {
+        CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: srgb,
+                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+    }
+
+    func jpeg(_ text: CardText) throws -> Data {
+        guard let ctx = JPGPainter.context(width, height) else { throw PDFExportError.cannotCreate }
+        ctx.draw(background, in: CGRect(x: 0, y: 0, width: width, height: height))
+        ctx.setShouldSmoothFonts(false)
+        ctx.scaleBy(x: scale, y: scale)
+        TextFitter.draw(spec.layout(text), in: ctx)
+        guard let image = ctx.makeImage(),
+              let data = DesignSource.jpeg(image, quality: 0.85, dpi: Double(scale) * 72) else { throw PDFExportError.cannotCreate }
+        return data
     }
 }

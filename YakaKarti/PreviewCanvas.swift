@@ -5,8 +5,7 @@ import SwiftUI
 final class CardCanvasNSView: NSView {
     var design: DesignSource? { didSet { needsDisplay = true } }
     var settings: TemplateSettings? { didSet { if settings != oldValue { needsDisplay = true } } }
-    var name = "" { didSet { if name != oldValue { needsDisplay = true } } }
-    var title = "" { didSet { if title != oldValue { needsDisplay = true } } }
+    var text = CardText(name: "", title: "") { didSet { if text != oldValue { needsDisplay = true } } }
     var isPickingColor = false {
         didSet { if isPickingColor != oldValue { window?.invalidateCursorRects(for: self); needsDisplay = true } }
     }
@@ -73,7 +72,7 @@ final class CardCanvasNSView: NSView {
         ctx.restoreGState()
 
         // Tasarım ve metinler (PDF ile aynı yerleşim motoru)
-        CardDrawing.drawCard(in: ctx, rect: card, design: design, settings: settings, name: name, title: title)
+        CardDrawing.drawCard(in: ctx, rect: card, design: design, settings: settings, text: text)
 
         // Metin alanı
         let area = areaRect(settings.textArea)
@@ -225,8 +224,7 @@ struct CardCanvas: NSViewRepresentable {
     func updateNSView(_ v: CardCanvasNSView, context: Context) {
         if v.design !== state.design { v.design = state.design }
         v.settings = state.settings
-        v.name = state.currentText(.name)
-        v.title = state.currentText(.title)
+        v.text = state.cardText(state.currentPerson)
         v.isPickingColor = state.isPickingColor
         v.window?.invalidateCursorRects(for: v)
         if state.isPickingColor { v.window?.makeFirstResponder(v) }

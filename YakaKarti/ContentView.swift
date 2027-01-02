@@ -50,7 +50,7 @@ struct ContentView: View {
                         Divider()
                         Text("Son şablonlar")
                         ForEach(state.recentTemplates.prefix(8)) { t in
-                            Button(t.name) { state.openTemplate(at: t.url) }
+                            Button("\(t.name) — \(AppState.placeName(of: t.url))") { state.openTemplate(at: t.url) }
                         }
                     }
                     Divider()
@@ -59,10 +59,10 @@ struct ContentView: View {
                     Label("Şablonlar", systemImage: "folder")
                 }
                 .labelStyle(.titleAndIcon)
-                .help("Şablonlar Belgeler › Yaka Kartı Şablonları klasöründe saklanır")
+                .help("Şablon açın ya da çalışmanızı şablon olarak kaydedin (⌘S)")
 
                 Button {
-                    state.showHelp = true
+                    state.sheet = .help
                 } label: {
                     Label("Nasıl kullanılır?", systemImage: "questionmark.circle")
                 }
@@ -77,7 +77,13 @@ struct ContentView: View {
                 .help(state.isDark ? "Açık görünüme geç" : "Koyu görünüme geç")
             }
         }
-        .sheet(isPresented: $state.showHelp) { HelpSheet() }
+        .sheet(item: $state.sheet) { sheet in
+            switch sheet {
+            case .help: HelpSheet()
+            case .output: OutputSheet()
+            case .saveTemplate: SaveTemplateSheet()
+            }
+        }
         .alert("Uyarı", isPresented: Binding(get: { state.alertMessage != nil },
                                               set: { if !$0 { state.alertMessage = nil } })) {
             Button("Tamam", role: .cancel) {}
@@ -121,7 +127,7 @@ struct Sidebar: View {
             }
             .frame(maxHeight: .infinity)
             Divider()
-            GeneratePanel()
+            BottomPanel()
                 .padding(16)
         }
         .background(Color(nsColor: .windowBackgroundColor))
@@ -160,6 +166,7 @@ struct StepBar: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .disabled(!state.canOpen(s))
 
                 if s != Step.allCases.last {
                     Capsule()
@@ -184,28 +191,6 @@ struct StepBar: View {
         if state.step == s { return .accentColor }
         if isDone(s) { return .green }
         return Color.secondary.opacity(0.18)
-    }
-}
-
-/// Adımın altındaki "Devam" düğmesi.
-struct NextStepButton: View {
-    @EnvironmentObject var state: AppState
-    let title: String
-    let target: Step
-
-    var body: some View {
-        HStack {
-            Spacer()
-            Button {
-                state.step = target
-            } label: {
-                HStack(spacing: 4) {
-                    Text(title)
-                    Image(systemName: "arrow.right")
-                }
-            }
-            .controlSize(.large)
-        }
     }
 }
 
@@ -234,11 +219,6 @@ struct DesignStep: View {
                 Text("Birini değiştirip Enter'a basın; diğerleri görselin piksel boyutuna göre hesaplanır.")
             }
             .disabled(state.design == nil)
-
-            if state.design != nil {
-                NextStepButton(title: "İsim listesi", target: .list)
-                    .listRowBackground(Color.clear)
-            }
         }
         .formStyle(.grouped)
     }
@@ -307,7 +287,7 @@ struct DropCard: View {
                     .font(.system(size: 30))
                     .foregroundColor(.green)
                 Text(state.listFileName ?? "").font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                Text("\(state.people.count) kişi yüklendi").font(.caption).foregroundColor(.secondary)
+                Text("\(state.people.count) kişi yüklendi" + (state.hasOrganizations ? " · Kurum sütunu var" : "")).font(.caption).foregroundColor(.secondary)
                 Button("Değiştir…") { state.chooseList() }
             } else {
                 Image(systemName: kind == .design ? "photo.on.rectangle.angled" : "tablecells")
@@ -347,12 +327,7 @@ struct ListStep: View {
             } header: {
                 StepHeader(title: "İsim listesi", text: "Kartlara basılacak kişileri Excel'den yükleyin.")
             } footer: {
-                Text("1. sütun Ad Soyad, 2. sütun Unvan (.xlsx). Başlık satırı ve boş satırlar kendiliğinden atlanır.")
-            }
-
-            if state.hasList {
-                NextStepButton(title: "Yazı ayarları", target: .text)
-                    .listRowBackground(Color.clear)
+                Text("1. sütun Ad Soyad, 2. sütun Unvan, varsa 3. sütun Kurum (.xlsx). Başlık satırı ve boş satırlar kendiliğinden atlanır.")
             }
         }
         .formStyle(.grouped)
@@ -363,6 +338,8 @@ struct ListStep: View {
 
 struct TextStep: View {
     @EnvironmentObject var state: AppState
+
+    private var sizeLimit: Double { state.settings.sizeLimit(for: state.selectedField) ?? 400 }
 
     var body: some View {
         Form {
@@ -405,7 +382,11 @@ struct TextStep: View {
             } header: {
                 Text("Ayarlanan alan")
             } footer: {
-                Text("Bir kişinin yazısını değiştirmek için önizlemenin altındaki Ad Soyad / Unvan kutularını kullanın; değişiklik yalnızca o karta uygulanır.")
+                if state.hasList, state.cardText(state.currentPerson)[state.selectedField].isEmpty {
+                    Text("Ekrandaki kartta \(state.selectedField.label.lowercased(with: TurkishText.locale)) yok. Ayarı görmek için sağdan başka bir kart seçin.")
+                        .foregroundColor(.orange)
+                }
+                Text("Bir kişinin yazısını değiştirmek için önizlemenin altındaki Ad Soyad / Unvan / Kurum kutularını kullanın; değişiklik yalnızca o karta uygulanır.")
             }
 
             Section {
@@ -418,15 +399,19 @@ struct TextStep: View {
                 LabeledContent("Punto") {
                     HStack(spacing: 4) {
                         TextField("", value: Binding(get: { state.selectedStyle.fontSize },
-                                                     set: { v in setStyle { $0.fontSize = min(max(v, 1), 400) } }),
+                                                     set: { v in setStyle { $0.fontSize = min(max(v, 1), sizeLimit) } }),
                                   format: .number.precision(.fractionLength(0...1)))
                             .multilineTextAlignment(.trailing)
                             .frame(width: 52)
                         Stepper("", value: Binding(get: { state.selectedStyle.fontSize },
-                                                   set: { v in setStyle { $0.fontSize = min(max(v, 1), 400) } }),
-                                in: 1...400)
+                                                   set: { v in setStyle { $0.fontSize = min(max(v, 1), sizeLimit) } }),
+                                in: 1...max(sizeLimit, 1))
                             .labelsHidden()
                     }
+                }
+                if state.selectedField != .name, state.selectedStyle.fontSize >= sizeLimit {
+                    Text("En çok \(Int(sizeLimit)) punto. Daha büyük olması için önce \(state.selectedField == .title ? "ismin" : "unvanın") puntosunu artırın.")
+                        .font(.caption).foregroundColor(.secondary)
                 }
                 LabeledContent("Renk") { ColorRow() }
                 Picker("Harfler", selection: styleBinding(\.letterCase)) {
@@ -448,7 +433,7 @@ struct TextStep: View {
             } header: {
                 Text("\(state.selectedField.label) stili")
             } footer: {
-                Text("Font, isim ve unvana birlikte uygulanır. Metin alana sığmazsa punto kendiliğinden küçülür.")
+                Text("Font bütün alanlara birlikte uygulanır. Metin alana sığmazsa punto kendiliğinden küçülür.")
             }
         }
         .formStyle(.grouped)
@@ -466,107 +451,57 @@ struct TextStep: View {
     }
 }
 
-struct ColorRow: View {
-    @EnvironmentObject var state: AppState
-    @StateObject private var hex = ViewFlags()
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ColorPicker("", selection: Binding(get: { color(from: state.selectedStyle.colorHex) },
-                                               set: { setHex(hexString(from: $0)) }),
-                        supportsOpacity: false)
-                .labelsHidden()
-            TextField("HEX", text: $hex.text, prompt: Text("#000000"))
-                .labelsHidden()
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 80)
-                .onSubmit { commitHex() }
-            Button {
-                state.isPickingColor.toggle()
-            } label: {
-                Image(systemName: "eyedropper")
-                    .foregroundColor(state.isPickingColor ? .white : .primary)
-                    .frame(width: 18, height: 16)
-                    .background(RoundedRectangle(cornerRadius: 4)
-                        .fill(state.isPickingColor ? Color.accentColor : Color.clear)
-                        .padding(-3))
-            }
-            .help("Tasarımdan seç: önizlemede tıklanan noktanın rengini alır")
-            .disabled(state.design == nil)
-        }
-        .onAppear { hex.text = state.selectedStyle.colorHex }
-        .onChange(of: state.selectedStyle.colorHex) { hex.text = $0 }
-        .onChange(of: state.selectedField) { _ in hex.text = state.selectedStyle.colorHex }
-    }
-
-    private func commitHex() {
-        if let n = HexColor.normalized(hex.text) { setHex(n) } else { hex.text = state.selectedStyle.colorHex }
-    }
-
-    private func setHex(_ value: String) {
-        var s = state.selectedStyle
-        s.colorHex = value
-        state.selectedStyle = s
-        hex.text = value
-    }
-
-    private func color(from hex: String) -> Color {
-        let c = HexColor.parse(hex) ?? (0, 0, 0)
-        return Color(.sRGB, red: c.r, green: c.g, blue: c.b, opacity: 1)
-    }
-
-    private func hexString(from color: Color) -> String {
-        guard let ns = NSColor(color).usingColorSpace(.sRGB) else { return state.selectedStyle.colorHex }
-        return HexColor.format(r: Double(ns.redComponent), g: Double(ns.greenComponent), b: Double(ns.blueComponent))
-    }
-}
 
 // MARK: - Üret
 
-struct GeneratePanel: View {
+struct BottomPanel: View {
     @EnvironmentObject var state: AppState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(spacing: 8) {
             if state.isGenerating {
                 ProgressView(value: state.progress)
                 Text("\(Int(state.progress * Double(state.people.count))) / \(state.people.count) kart hazırlanıyor…")
                     .font(.caption).foregroundColor(.secondary)
             }
-            HStack {
-                Text("PDF türü")
-                Spacer()
-                Picker("PDF türü", selection: $state.pdfPurpose) {
-                    ForEach(PDFPurpose.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+            switch state.step {
+            case .design: button("İsim listesi", "arrow.right", enabled: state.canOpen(.list)) { state.step = .list }
+            case .list: button("Yazı ayarları", "arrow.right", enabled: state.canOpen(.text)) { state.step = .text }
+            case .text:
+                button(state.isGenerating ? "Üretiliyor…" : "Üret", "doc.richtext",
+                       enabled: state.canOpen(.text) && !state.isGenerating) { state.sheet = .output }
             }
-            .disabled(state.isGenerating)
-            .help("Baskı: tam kalite. Dijital: WhatsApp ve e-posta için küçük dosya. Tek sayfa PDF düğmeleri de bu seçimi kullanır.")
-            Button {
-                state.generate()
-            } label: {
-                Label(state.isGenerating ? "Üretiliyor…" : "Üret", systemImage: "doc.richtext")
-                    .font(.system(size: 14, weight: .semibold))
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(state.design == nil || !state.hasList || state.isGenerating)
-
-            if !state.isGenerating {
+            if !state.isGenerating, let saved = state.exportMessage {
+                Label(saved, systemImage: "checkmark.circle.fill")
+                    .font(.caption).foregroundColor(.green)
+                    .lineLimit(2).truncationMode(.middle).multilineTextAlignment(.center)
+            } else if !state.isGenerating {
                 Text(hint).font(.caption).foregroundColor(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
             }
         }
     }
 
+    private func button(_ title: String, _ symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if state.step == .text { Image(systemName: symbol) }
+                Text(title)
+                if state.step != .text { Image(systemName: symbol) }
+            }
+            .font(.system(size: 14, weight: .semibold))
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .disabled(!enabled)
+    }
+
     private var hint: String {
         if state.design == nil { return "Önce bir tasarım yükleyin." }
-        if !state.hasList { return "Önce isim listesini yükleyin." }
-        return "\(state.people.count) kart · \(state.pdfPurpose.summary)"
+        if state.step == .design { return "Sonraki adım: kişileri yükleyin" }
+        if !state.hasList { return "Devam etmek için Excel listesini yükleyin." }
+        if state.step == .list { return "\(state.people.count) kişi hazır" }
+        return "\(state.people.count) kart · PDF ya da JPG"
     }
 }
 
@@ -668,12 +603,12 @@ struct WelcomeView: View {
             Color(nsColor: .underPageBackgroundColor)
             VStack(spacing: 30) {
                 VStack(spacing: 12) {
-                    Image(systemName: "person.text.rectangle")
-                        .font(.system(size: 54, weight: .light))
-                        .foregroundColor(.accentColor)
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .frame(width: 96, height: 96)
                     Text("Yaka kartlarını üç adımda hazırlayın")
                         .font(.system(size: 26, weight: .semibold))
-                    Text("Tasarımı ve isim listesini yükleyin, yazıyı yerleştirin,\ntek tıkla baskıya hazır PDF alın.")
+                    Text("Tasarımı ve isim listesini yükleyin, yazıyı yerleştirin,\ntek tıkla PDF ya da JPG alın.")
                         .font(.system(size: 14))
                         .foregroundColor(.secondary)
                         .multilineTextAlignment(.center)
@@ -703,6 +638,10 @@ struct WelcomeView: View {
                                             .frame(width: 24)
                                         Text(t.name).lineLimit(1)
                                         Spacer()
+                                        Text(AppState.placeName(of: t.url))
+                                            .font(.caption)
+                                            .foregroundColor(.secondary)
+                                            .lineLimit(1)
                                         Text(t.modified, style: .date)
                                             .font(.caption)
                                             .foregroundColor(.secondary)
@@ -772,11 +711,11 @@ struct HelpSheet: View {
         ("photo.on.rectangle.angled", "Tasarımı yükleyin",
          "İsimsiz kart tasarımını seçin (PNG, JPG ya da PDF). Kart ölçüsünü mm ya da DPI olarak girin; biri değişince diğerleri hesaplanır."),
         ("tablecells", "İsim listesini yükleyin",
-         "Excel (.xlsx) dosyasında 1. sütun Ad Soyad, 2. sütun Unvan olmalı. Başlık ve boş satırlar atlanır."),
+         "Excel (.xlsx) dosyasında 1. sütun Ad Soyad, 2. sütun Unvan olmalı; 3. sütun varsa Kurum olarak basılır. Başlık ve boş satırlar atlanır."),
         ("textformat", "Yazıyı yerleştirin",
          "Önizlemedeki mavi \"Metin alanı\" kutusunu sürükleyip boyutlandırın. Hizalamayı, fontu, rengi ve harf dönüşümünü seçin."),
         ("doc.richtext", "Üretin",
-         "Baskı (tam kalite) ya da Dijital (WhatsApp ve e-posta için küçük dosya) seçip Üret'e basın; tüm kartlar her sayfada bir kart olacak şekilde tek PDF'e kaydedilir."),
+         "Üret'e basın ve türü seçin: baskı için PDF (CMYK), dijital için küçük PDF ya da her kişi için ayrı JPG."),
     ]
 
     var body: some View {
@@ -808,9 +747,9 @@ struct HelpSheet: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Label("İpuçları", systemImage: "lightbulb").font(.system(size: 13, weight: .semibold))
-                Text("• Bir kişinin yazısını düzeltmek için üstteki arama kutusuyla kişiyi bulun, önizlemenin altındaki Ad Soyad / Unvan kutularında düzeltin.")
-                Text("• Listede olmayan biri için sağdaki Yeni Sayfa'ya tıklayıp adını ve unvanını yazın. Tek bir kartı PDF olarak almak için sağdaki görselin yanındaki PDF düğmesine basın.")
-                Text("• Çalışmanızı üst çubuktaki Şablonlar › Şablonu Kaydet ile saklayın. Tasarım, ayarlar, isim listesi ve düzeltmeleriniz birlikte kaydedilir; şablonu açınca kaldığınız yerden devam edersiniz. Yeni bir etkinlikte yeni Excel'i yüklemeniz yeter.")
+                Text("• Bir kişinin yazısını düzeltmek için üstteki arama kutusuyla kişiyi bulun, önizlemenin altındaki Ad Soyad / Unvan / Kurum kutularında düzeltin.")
+                Text("• Listede olmayan biri için sağdaki Yeni Sayfa'ya tıklayıp adını ve unvanını yazın. Tek bir kartı almak için sağdaki görselin altındaki PDF ya da JPG düğmesine basın.")
+                Text("• Çalışmanızı ⌘S ile Şablonlarım'a, masaüstüne ya da istediğiniz klasöre kaydedin. Tasarım, ayarlar, isim listesi ve düzeltmeleriniz birlikte kaydedilir; şablonu açınca kaldığınız yerden devam edersiniz. Yeni bir etkinlikte yeni Excel'i yüklemeniz yeter.")
                 Text("• Dosyaları pencereye sürükleyip bırakabilirsiniz.")
             }
             .font(.callout)
@@ -822,7 +761,7 @@ struct HelpSheet: View {
 
             HStack {
                 Spacer()
-                Button("Tamam") { state.showHelp = false }
+                Button("Tamam") { state.sheet = nil }
                     .keyboardShortcut(.defaultAction)
                     .controlSize(.large)
             }

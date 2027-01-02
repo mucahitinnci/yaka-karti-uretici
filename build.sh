@@ -34,7 +34,7 @@ sed -e "s/\$(EXECUTABLE_NAME)/$EXE/" \
     YakaKarti/Info.plist > "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 cp -R YakaKarti/tr.lproj "$APP/Contents/Resources/"
-[[ -f YakaKarti/AppIcon.icns ]] && cp YakaKarti/AppIcon.icns "$APP/Contents/Resources/"
+cp YakaKarti/*.icns "$APP/Contents/Resources/"
 
 codesign --force --deep --sign - "$APP"
 echo "✓ Hazır: $APP"

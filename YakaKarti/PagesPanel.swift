@@ -7,21 +7,20 @@ import AppKit
 final class CardThumbnailNSView: NSView {
     var design: DesignSource? { didSet { if design !== oldValue { needsDisplay = true } } }
     var settings: TemplateSettings? { didSet { if settings != oldValue { needsDisplay = true } } }
-    var name = "" { didSet { if name != oldValue { needsDisplay = true } } }
-    var title = "" { didSet { if title != oldValue { needsDisplay = true } } }
+    var text = CardText(name: "", title: "") { didSet { if text != oldValue { needsDisplay = true } } }
 
     override var isFlipped: Bool { false }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext, let settings else { return }
-        CardDrawing.drawCard(in: ctx, rect: bounds, design: design, settings: settings, name: name, title: title)
+        CardDrawing.drawCard(in: ctx, rect: bounds, design: design, settings: settings, text: text)
     }
 }
 
 /// Önizleme ve küçük görsellerin ortak çizimi.
 enum CardDrawing {
     static func drawCard(in ctx: CGContext, rect card: CGRect, design: DesignSource?, settings: TemplateSettings,
-                         name: String, title: String) {
+                         text: CardText) {
         ctx.setFillColor(NSColor.white.cgColor)
         ctx.fill(card)
         if let img = design?.previewImage {
@@ -36,12 +35,12 @@ enum CardDrawing {
         ctx.saveGState()
         ctx.translateBy(x: card.minX, y: card.minY)
         ctx.scaleBy(x: scale, y: scale)
-        if name.isEmpty && title.isEmpty {
+        if text.isEmpty {
             // Boş yeni sayfa: nereye yazılacağını soluk bir örnekle göster.
             ctx.setAlpha(0.3)
-            TextFitter.draw(spec.layout(name: "Ad Soyad", title: "Unvan"), in: ctx)
+            TextFitter.draw(spec.layout(CardText(name: "Ad Soyad", title: "Unvan")), in: ctx)
         } else {
-            TextFitter.draw(spec.layout(name: name, title: title), in: ctx)
+            TextFitter.draw(spec.layout(text), in: ctx)
         }
         ctx.restoreGState()
     }
@@ -50,16 +49,14 @@ enum CardDrawing {
 struct CardThumbnail: NSViewRepresentable {
     let design: DesignSource?
     let settings: TemplateSettings
-    let name: String
-    let title: String
+    let text: CardText
 
     func makeNSView(context: Context) -> CardThumbnailNSView { CardThumbnailNSView() }
 
     func updateNSView(_ v: CardThumbnailNSView, context: Context) {
         v.design = design
         v.settings = settings
-        v.name = name
-        v.title = title
+        v.text = text
     }
 }
 
@@ -134,7 +131,7 @@ struct PageRow: View {
             let name = state.displayText(p, .name)
             VStack(alignment: .leading, spacing: 6) {
                 CardThumbnail(design: state.design, settings: state.settings,
-                              name: name, title: state.displayText(p, .title))
+                              text: state.cardText(p))
                     .aspectRatio(CGFloat(state.settings.widthMM / max(state.settings.heightMM, 1)), contentMode: .fit)
                     .frame(maxWidth: .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
@@ -152,26 +149,30 @@ struct PageRow: View {
                         .foregroundColor(name.isEmpty ? .secondary : .primary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                    Spacer(minLength: 2)
-                    Button {
-                        state.saveSinglePage(index)
-                    } label: {
-                        Label("PDF", systemImage: "square.and.arrow.down")
-                            .font(.caption)
+                    Spacer(minLength: 0)
+                }
+                HStack(spacing: 6) {
+                    Menu("PDF") {
+                        Button("Baskı için (CMYK)") { state.saveSinglePage(index, as: .print) }
+                        Button("Dijital için (küçük dosya)") { state.saveSinglePage(index, as: .digital) }
                     }
-                    .controlSize(.small)
-                    .help("Yalnızca bu sayfayı PDF olarak kaydet (\(state.pdfPurpose.label))")
+                    .fixedSize()
                     .disabled(state.design == nil)
+                    .help("Yalnızca bu kartı PDF olarak kaydet")
+                    Button("JPG") { state.saveSinglePage(index, as: .jpg) }
+                        .disabled(state.design == nil)
+                        .help("Yalnızca bu kartı JPG olarak kaydet")
+                    Spacer(minLength: 0)
                     if p.isManual {
                         Button {
                             state.deletePage(index)
                         } label: {
                             Image(systemName: "trash").font(.caption)
                         }
-                        .controlSize(.small)
                         .help("Bu sayfayı sil")
                     }
                 }
+                .controlSize(.small)
             }
             .contentShape(Rectangle())
             .onTapGesture { state.selectPage(index) }
@@ -187,9 +188,10 @@ struct CardEditor: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 12) {
-            field("Ad Soyad", .name, width: 230)
+            field("Ad Soyad", .name, width: 180)
                 .focused($nameFocused)
-            field("Unvan", .title, width: 270)
+            field("Unvan", .title, width: 200)
+            field("Kurum (isteğe bağlı)", .org, width: 170)
             if state.hasList, state.currentPerson.isManual {
                 Text("Yeni sayfa")
                     .font(.caption.weight(.semibold))

@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension UTType {
-    static let yakaKartiTemplate = UTType(exportedAs: "com.yakakarti.sablon", conformingTo: .data)
+    static let yakaKartiTemplate = UTType(exportedAs: "com.yakakarti.sablon-dosyasi", conformingTo: .data)
     static let xlsx = UTType(filenameExtension: "xlsx") ?? .data
 }
 
@@ -38,6 +38,11 @@ struct TemplateEntry: Identifiable, Hashable {
     var name: String { url.deletingPathExtension().lastPathComponent }
 }
 
+enum AppSheet: String, Identifiable {
+    case help, output, saveTemplate
+    var id: String { rawValue }
+}
+
 /// Uygulamanın tüm durumu.
 final class AppState: ObservableObject {
     @Published var design: DesignSource?
@@ -51,13 +56,16 @@ final class AppState: ObservableObject {
     @Published var step: Step = .design
     @Published var isPickingColor = false
     @Published var isGenerating = false
-    /// Her açılışta Baskı ile başlar; yanlışlıkla düşük çözünürlüklü baskı alınmasın.
-    @Published var pdfPurpose: PDFPurpose = .print
     @Published var progress: Double = 0
     @Published var alertMessage: String?
     @Published var listFileName: String?
     @Published var templateURL: URL?
-    @Published var showHelp = false
+    /// Açık olan küçük pencere (kılavuz, kayıt türü, şablon kaydetme).
+    @Published var sheet: AppSheet?
+    /// Şablon kaydedilince kısa süre gösterilen onay.
+    @Published var savedMessage: String?
+    /// PDF/JPG kaydedilince sol altta kısa süre görünen yazı.
+    @Published var exportMessage: String?
     @Published var recentTemplates: [TemplateEntry] = []
     /// Yeni sayfa eklenince "Ad Soyad" kutusuna odaklanmak için artar.
     @Published var focusNameRequest = 0
@@ -65,6 +73,7 @@ final class AppState: ObservableObject {
     /// Son kaydedilen ya da şablondan açılan liste (kaydedilmemiş değişikliği anlamak için).
     private var savedPeople: [Person] = []
     var confirmReplaceList: () -> Bool = AppState.askReplaceList
+    var confirmReplaceFile: (URL) -> Bool = AppState.askReplaceFile
 
     /// Liste yüklenmeden önce önizlemede gösterilen örnek kart.
     private var sample = Person(name: "Ad Soyad", title: "Unvan")
@@ -98,12 +107,21 @@ final class AppState: ObservableObject {
         TurkishText.apply(settings.style(for: field).letterCase, to: person.override(field) ?? person.raw(field))
     }
 
+    func cardText(_ person: Person) -> CardText {
+        // Kutuya yazılan ya da eski şablondan gelen "-" de karta basılmaz.
+        func text(_ field: CardField) -> String { TurkishText.meaningful(displayText(person, field)) }
+        return CardText(name: text(.name), title: text(.title), org: text(.org))
+    }
+
+    /// Listede en az bir kişinin kurumu var mı?
+    var hasOrganizations: Bool { people.contains { !($0.orgOverride ?? $0.org).isEmpty } }
+
     func currentText(_ field: CardField) -> String { displayText(currentPerson, field) }
 
     func setCurrentText(_ text: String, for field: CardField) {
         var p = currentPerson
         if p.isManual {
-            if field == .name { p.name = text } else { p.title = text }
+            p.setRaw(text, for: field)
         } else {
             let letterCase = settings.style(for: field).letterCase
             let same = TurkishText.apply(letterCase, to: text) == TurkishText.apply(letterCase, to: p.raw(field))
@@ -126,6 +144,16 @@ final class AppState: ObservableObject {
         guard people.indices.contains(index), people[index].isManual else { return }
         people.remove(at: index)
         currentIndex = min(currentIndex, max(0, people.count - 1))
+        if !canOpen(step) { step = .list }
+    }
+
+    /// Adımlar sırayla açılır: tasarım → liste → yazı.
+    func canOpen(_ s: Step) -> Bool {
+        switch s {
+        case .design: return true
+        case .list: return design != nil || hasList
+        case .text: return design != nil && hasList
+        }
     }
 
     func selectPage(_ index: Int) {
@@ -134,33 +162,45 @@ final class AppState: ObservableObject {
     }
 
     /// PDF'e girecek kartlar (boş bırakılmış yeni sayfalar atlanır).
-    private func exportCards(_ indices: [Int]) -> [(name: String, title: String)] {
+    private func exportCards(_ indices: [Int]) -> [CardText] {
         indices.compactMap { i in
             let p = people[i]
             if p.isManual && p.isEmpty { return nil }
-            return (name: displayText(p, .name), title: displayText(p, .title))
+            return cardText(p)
         }
     }
 
-    /// Yalnızca tek bir sayfayı PDF olarak kaydeder.
-    func saveSinglePage(_ index: Int) {
+    /// Yalnızca tek bir sayfayı seçili türde (Baskı, Dijital, JPG) kaydeder.
+    func saveSinglePage(_ index: Int, as kind: OutputKind) {
         guard design != nil, people.indices.contains(index) else { return }
         let p = people[index]
-        if p.isEmpty {
+        guard !p.isEmpty, let card = exportCards([index]).first else {
             alertMessage = "Bu sayfa boş. Önce Ad Soyad yazın."
             return
         }
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.pdf]
-        let base = TurkishText.clean(displayText(p, .name))
-        panel.nameFieldStringValue = (base.isEmpty ? "Yaka Kartı" : base) + pdfPurpose.fileSuffix + ".pdf"
+        panel.allowedContentTypes = [kind == .jpg ? .jpeg : .pdf]
+        let base = TurkishText.clean(card.name)
+        panel.nameFieldStringValue = (base.isEmpty ? "Yaka Kartı" : base) + kind.fileSuffix + "." + kind.fileExtension
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            try CardRenderer.exportPDF(to: url, spec: CardSpec(settings: settings), design: design, purpose: pdfPurpose,
-                                       cards: exportCards([index])) { _ in }
-            NSWorkspace.shared.activateFileViewerSelecting([url])
+            if kind == .jpg {
+                try CardRenderer.exportJPG(to: url, settings: settings, design: design, card: card)
+            } else {
+                try CardRenderer.exportPDF(to: url, settings: settings, design: design, kind: kind, cards: [card]) { _ in }
+            }
+            announceExport(url)
         } catch {
             alertMessage = error.localizedDescription
+        }
+    }
+
+    /// Klasör açılmaz; nereye kaydedildiği pencerede yazar ve kendiliğinden kaybolur.
+    private func announceExport(_ url: URL) {
+        let message = "Kaydedildi: \(url.lastPathComponent) · \(AppState.placeName(of: url))"
+        exportMessage = message
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [self] in
+            if exportMessage == message { exportMessage = nil }
         }
     }
 
@@ -258,7 +298,7 @@ final class AppState: ObservableObject {
         do {
             let list = try XLSXReader.readPeople(from: url)
             guard !list.isEmpty else {
-                alertMessage = "Listede isim bulunamadı. 1. sütunda Ad Soyad, 2. sütunda Unvan olmalı."
+                alertMessage = "Listede isim bulunamadı. 1. sütunda Ad Soyad, 2. sütunda Unvan, varsa 3. sütunda Kurum olmalı."
                 return
             }
             // Elle eklenen sayfalar korunur, listenin sonuna eklenir.
@@ -285,11 +325,14 @@ final class AppState: ObservableObject {
 
     // MARK: - Şablonlar (Belgeler/Yaka Kartı Şablonları)
 
-    static var templatesFolder: URL {
+    static var templatesFolder: URL = {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents")
         return docs.appendingPathComponent("Yaka Kartı Şablonları", isDirectory: true)
-    }
+    }()
+
+    static var desktopFolder: URL = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
+        ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop")
 
     @discardableResult
     private func ensureTemplatesFolder() -> URL {
@@ -298,50 +341,149 @@ final class AppState: ObservableObject {
         return url
     }
 
+    private static let recentsKey = "sonSablonlar"
+
+    /// Açılış ekranındaki liste: şablon klasöründekiler ve başka yerlere kaydedilen/oralardan açılan son şablonlar.
+    /// Başka yerdekiler dosyaya dokunmadan listelenir; macOS gereksiz izin sormasın.
     func refreshTemplates() {
         let folder = AppState.templatesFolder
         let urls = (try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles])) ?? []
-        recentTemplates = urls
+        let inFolder = urls
             .filter { $0.pathExtension.lowercased() == "yakakarti" }
             .map { url in
                 let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
                 return TemplateEntry(url: url, modified: date)
             }
-            .sorted { $0.modified > $1.modified }
+        let elsewhere = savedRecents().map { TemplateEntry(url: URL(fileURLWithPath: $0.key), modified: $0.value) }
+        recentTemplates = (inFolder + elsewhere).sorted { $0.modified > $1.modified }
+    }
+
+    private func savedRecents() -> [String: Date] {
+        UserDefaults.standard.dictionary(forKey: AppState.recentsKey) as? [String: Date] ?? [:]
+    }
+
+    private func remember(_ url: URL) {
+        let path = url.standardizedFileURL.path
+        if url.standardizedFileURL.deletingLastPathComponent().path != AppState.templatesFolder.standardizedFileURL.path {
+            var all = savedRecents()
+            all[path] = Date()
+            for old in all.sorted(by: { $0.value > $1.value }).dropFirst(10) { all[old.key] = nil }
+            UserDefaults.standard.set(all, forKey: AppState.recentsKey)
+        }
+        refreshTemplates()
+    }
+
+    private func forget(_ url: URL) {
+        var all = savedRecents()
+        // Silinen dosyada standart yol farklı yazılabilir; listedeki yol da denenir.
+        all[url.path] = nil
+        all[url.standardizedFileURL.path] = nil
+        UserDefaults.standard.set(all, forKey: AppState.recentsKey)
+        refreshTemplates()
+    }
+
+    /// Şablonun bulunduğu yerin görünen adı ("Şablonlarım", "Masaüstü", klasör adı).
+    static func placeName(of url: URL) -> String {
+        let parent = url.standardizedFileURL.deletingLastPathComponent()
+        if parent.path == templatesFolder.standardizedFileURL.path { return "Şablonlarım" }
+        if parent.path == desktopFolder.standardizedFileURL.path { return "Masaüstü" }
+        return FileManager.default.displayName(atPath: parent.path)
     }
 
     func showTemplatesFolder() {
         NSWorkspace.shared.activateFileViewerSelecting([ensureTemplatesFolder()])
     }
 
+    /// ⌘S: nereye kaydedileceğini soran küçük pencereyi açar.
     func saveTemplate() {
-        guard let d = design else {
+        guard design != nil else {
             alertMessage = "Şablon kaydetmek için önce bir tasarım yükleyin."
             return
         }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.yakaKartiTemplate]
-        panel.directoryURL = ensureTemplatesFolder()
-        panel.nameFieldStringValue = templateURL?.lastPathComponent
-            ?? ((d.fileName as NSString).deletingPathExtension + ".yakakarti")
-        panel.message = hasList
-            ? "Tasarım, ayarlar ve isim listesi (düzeltmelerinizle birlikte) kaydedilir."
-            : "Şablonlar Belgeler › Yaka Kartı Şablonları klasöründe saklanır."
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        writeTemplate(to: url, design: d)
+        savedMessage = nil
+        sheet = .saveTemplate
     }
 
-    func writeTemplate(to url: URL, design d: DesignSource) {
+    var suggestedTemplateName: String {
+        templateURL?.deletingPathExtension().lastPathComponent
+            ?? design.map { ($0.fileName as NSString).deletingPathExtension } ?? "Yaka Kartı"
+    }
+
+    /// Açık olan şablon dosyasını yerinde günceller.
+    func updateTemplate() {
+        guard let url = templateURL else { return }
+        save(to: url)
+    }
+
+    /// Şablonlarım'a (şablon klasörüne) ya da masaüstüne kaydeder; aynı adda başka bir dosya varsa sorar.
+    func saveTemplate(named name: String, in folder: URL) {
+        guard let url = templateFile(named: name, in: folder) else { return }
+        if folder == AppState.templatesFolder { ensureTemplatesFolder() }
+        let isOpenFile = url.standardizedFileURL.path == templateURL?.standardizedFileURL.path
+        if !isOpenFile, FileManager.default.fileExists(atPath: url.path), !confirmReplaceFile(url) { return }
+        save(to: url)
+    }
+
+    func templateFile(named name: String, in folder: URL) -> URL? {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return folder.appendingPathComponent(CardRenderer.fileNames(for: [name])[0] + ".yakakarti")
+    }
+
+    /// Kullanıcının seçtiği herhangi bir klasöre kaydeder.
+    func saveTemplateElsewhere(named name: String) {
+        closeSheet { [self] in
+            let panel = NSSavePanel()
+            panel.allowedContentTypes = [.yakaKartiTemplate]
+            panel.directoryURL = AppState.desktopFolder
+            panel.canCreateDirectories = true
+            panel.nameFieldStringValue = templateFile(named: name, in: AppState.desktopFolder)?.lastPathComponent
+                ?? suggestedTemplateName + ".yakakarti"
+            panel.message = "Şablonun kaydedileceği klasörü seçin."
+            guard panel.runModal() == .OK, let url = panel.url else { return }
+            save(to: url)
+        }
+    }
+
+    private func save(to url: URL) {
+        guard let d = design else { return }
+        guard writeTemplate(to: url, design: d) else {
+            // Uyarı, küçük pencere kapandıktan sonra gösterilir.
+            let problem = alertMessage
+            alertMessage = nil
+            closeSheet { [self] in alertMessage = problem }
+            return
+        }
+        let message = "\(url.deletingPathExtension().lastPathComponent) · \(AppState.placeName(of: url))"
+        savedMessage = message
+        sheet = .saveTemplate
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [self] in
+            if sheet == .saveTemplate, savedMessage == message { sheet = nil }
+        }
+    }
+
+    private static func askReplaceFile(_ url: URL) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "“\(url.deletingPathExtension().lastPathComponent)” zaten var"
+        alert.informativeText = "\(placeName(of: url)) içindeki şablonun yerine bu şablon kaydedilsin mi?"
+        alert.addButton(withTitle: "Vazgeç")
+        alert.addButton(withTitle: "Değiştir")
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    @discardableResult
+    func writeTemplate(to url: URL, design d: DesignSource) -> Bool {
         do {
             let file = TemplateFile(designFileName: d.fileName, designData: d.data, settings: settings,
                                     people: hasList ? people : nil, listFileName: hasList ? listFileName : nil)
             try JSONEncoder().encode(file).write(to: url, options: .atomic)
             templateURL = url
             savedPeople = people
-            refreshTemplates()
+            remember(url)
+            return true
         } catch {
             alertMessage = "Şablon kaydedilemedi: \(error.localizedDescription)"
+            return false
         }
     }
 
@@ -370,6 +512,11 @@ final class AppState: ObservableObject {
     }
 
     func openTemplate(at url: URL) {
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            forget(url)
+            alertMessage = "“\(url.deletingPathExtension().lastPathComponent)” bulunamadı. Taşınmış ya da silinmiş olabilir."
+            return
+        }
         do {
             let file = try JSONDecoder().decode(TemplateFile.self, from: Data(contentsOf: url))
             let d = try DesignSource(data: file.designData, fileName: file.designFileName)
@@ -403,6 +550,7 @@ final class AppState: ObservableObject {
                 listFileName = file.listFileName
             }
             step = hasList ? .text : .list
+            remember(url)
         } catch {
             alertMessage = "Şablon açılamadı. Dosya bozuk ya da bir .yakakarti şablonu değil."
         }
@@ -410,46 +558,81 @@ final class AppState: ObservableObject {
 
     // MARK: - Üret
 
-    func generate() {
+    /// Küçük pencereyi kapatır, kapanınca işi yapar (kaydetme paneli onun üstünde açılmasın).
+    func closeSheet(then action: @escaping () -> Void) {
+        sheet = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: action)
+    }
+
+    func generate(as kind: OutputKind) {
         guard hasList, design != nil, !isGenerating else { return }
         guard !exportCards(Array(people.indices)).isEmpty else {
             alertMessage = "Üretilecek dolu sayfa yok. Yeni sayfalara Ad Soyad yazın."
             return
         }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.pdf]
-        panel.nameFieldStringValue = (templateURL?.deletingPathExtension().lastPathComponent ?? "Yaka Kartları")
-            + pdfPurpose.fileSuffix + ".pdf"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let baseName = templateURL?.deletingPathExtension().lastPathComponent ?? "Yaka Kartları"
+        let url: URL
+        if kind == .jpg {
+            let panel = NSOpenPanel()
+            panel.canChooseFiles = false
+            panel.canChooseDirectories = true
+            panel.canCreateDirectories = true
+            panel.prompt = "Buraya Kaydet"
+            panel.message = "JPG'lerin kaydedileceği yeri seçin; içinde yeni bir klasör oluşturulur."
+            guard panel.runModal() == .OK, let parent = panel.url else { return }
+            do { url = try AppState.makeNewFolder(named: baseName + " - JPG", in: parent) } catch {
+                alertMessage = "Klasör oluşturulamadı: \(error.localizedDescription)"
+                return
+            }
+        } else {
+            let panel = NSSavePanel()
+            panel.allowedContentTypes = [.pdf]
+            panel.nameFieldStringValue = baseName + kind.fileSuffix + ".pdf"
+            guard panel.runModal() == .OK, let chosen = panel.url else { return }
+            url = chosen
+        }
+        export(as: kind, to: url)
+    }
 
-        let spec = CardSpec(settings: settings)
+    func export(as kind: OutputKind, to url: URL) {
+        let settings = self.settings
         let cards = exportCards(Array(people.indices))
         let design = self.design
-        let purpose = pdfPurpose
         let total = cards.count
         isGenerating = true
         progress = 0
+        exportMessage = nil
+        let report: (Int) -> Void = { done in
+            guard done % 5 == 0 || done == total else { return }
+            DispatchQueue.main.async { self.progress = max(self.progress, Double(done) / Double(total)) }
+        }
 
         DispatchQueue.global(qos: .userInitiated).async {
-            var lastReported = 0
-            do {
-                try CardRenderer.exportPDF(to: url, spec: spec, design: design, purpose: purpose, cards: cards) { done in
-                    if done - lastReported >= 5 || done == total {
-                        lastReported = done
-                        DispatchQueue.main.async { self.progress = Double(done) / Double(total) }
-                    }
+            let result = Result {
+                if kind == .jpg {
+                    try CardRenderer.exportJPGs(to: url, settings: settings, design: design, cards: cards, progress: report)
+                } else {
+                    try CardRenderer.exportPDF(to: url, settings: settings, design: design, kind: kind, cards: cards, progress: report)
                 }
-                DispatchQueue.main.async {
-                    self.isGenerating = false
-                    NSWorkspace.shared.activateFileViewerSelecting([url])
-                }
-            } catch {
-                DispatchQueue.main.async {
-                    self.isGenerating = false
-                    self.alertMessage = error.localizedDescription
+            }
+            DispatchQueue.main.async {
+                self.isGenerating = false
+                switch result {
+                case .success: self.announceExport(url)
+                case .failure(let error): self.alertMessage = error.localizedDescription
                 }
             }
         }
+    }
+
+    /// Var olan hiçbir klasöre dokunmadan yeni bir klasör açar ("Ad", "Ad 2", "Ad 3"…).
+    static func makeNewFolder(named name: String, in parent: URL) throws -> URL {
+        var url = parent.appendingPathComponent(name, isDirectory: true), n = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = parent.appendingPathComponent("\(name) \(n)", isDirectory: true); n += 1
+        }
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        return url
     }
 
     // MARK: - Arama ve gezinme

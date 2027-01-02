@@ -9,6 +9,11 @@ enum TurkishText {
     static let locale = Locale(identifier: "tr_TR")
     static let latinLocale = Locale(identifier: "en_US_POSIX")
 
+    /// Hücre ya da alan değeri: içinde harf ya da rakam yoksa ("-", "—", ".", "/") boş sayılır.
+    static func meaningful(_ s: String) -> String {
+        s.contains { $0.isLetter || $0.isNumber } ? s : ""
+    }
+
     /// Baştaki/sondaki boşlukları atar, aradaki boşlukları teke indirir.
     static func clean(_ s: String) -> String {
         s.split(whereSeparator: { $0.isWhitespace || $0.isNewline })

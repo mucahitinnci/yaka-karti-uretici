@@ -9,11 +9,11 @@ yalnızca açılışta yeni sürüm olup olmadığına bakar.
 ## Özellikler
 
 - PNG, JPG ya da PDF tasarım; mm ve DPI olarak kart ölçüsü
-- Excel (.xlsx) listesinden Ad Soyad ve Unvan
+- Excel (.xlsx) listesinden Ad Soyad, Unvan ve isteğe bağlı Kurum
 - Taşmayan, gerektiğinde iki satıra bölünen ve kendiliğinden küçülen metin
 - Türkçe büyük harf kuralları (İ/I) ve yabancı isimleri ayırt etme
-- Baskı (tam kalite) ve dijital (küçük dosya) PDF seçeneği
-- Elle sayfa ekleme, tek kart düzeltme, tek sayfayı PDF kaydetme
+- Baskı için CMYK PDF, dijital için küçük RGB PDF ya da her kart için ayrı JPG
+- Elle sayfa ekleme, tek kart düzeltme, tek kartı PDF ya da JPG kaydetme
 - Tasarımı, ayarları ve isim listesini birlikte saklayan `.yakakarti` şablonları
 
 ## Kurulum

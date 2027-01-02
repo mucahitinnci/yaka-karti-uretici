@@ -130,10 +130,49 @@ final class DesignSource: @unchecked Sendable {
         return copy.embeddedSize() < original || !isRGB ? copy : self
     }
 
-    private static func jpeg(_ image: CGImage, quality: Double) -> Data? {
+    private init(image: CGImage, fileName: String) {
+        kind = .image
+        data = Data()
+        self.fileName = fileName
+        self.image = image
+        pdfDocument = nil
+        pdfPage = nil
+        pixelSize = CGSize(width: image.width, height: image.height)
+        nativeDPI = nil
+    }
+
+    /// Baskı PDF'i için tam çözünürlüklü CMYK kopya. Zaten CMYK olan görseller ve PDF tasarımlar
+    /// (kendi renkleri ve vektörleriyle) olduğu gibi kalır.
+    func printCopy() -> DesignSource {
+        guard kind == .image, let image, image.colorSpace?.model != .cmyk else { return self }
+        let full = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        // Saydam alanlar önce beyaz zemine oturtulur; CMYK'da saydamlık yoktur.
+        var opaque = image
+        if ![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo) {
+            guard let flat = makePreviewImage(maxSide: max(full.width, full.height)) else { return self }
+            opaque = flat
+        }
+        guard let ctx = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: PrintColor.profile.space, bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return self }
+        ctx.setRenderingIntent(.perceptual)
+        ctx.interpolationQuality = .none
+        ctx.draw(opaque, in: full)
+        guard let cmyk = ctx.makeImage() else { return self }
+        // JPEG tasarım yüksek kaliteli JPEG, diğerleri kayıpsız gömülür.
+        if data.starts(with: [0xFF, 0xD8]), let jpg = DesignSource.jpeg(cmyk, quality: 0.95),
+           let copy = try? DesignSource(data: jpg, fileName: fileName), copy.image?.colorSpace?.model == .cmyk { return copy }
+        return DesignSource(image: cmyk, fileName: fileName)
+    }
+
+    static func jpeg(_ image: CGImage, quality: Double, dpi: Double? = nil) -> Data? {
         let data = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+        var options: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: quality]
+        if let dpi {
+            options[kCGImagePropertyDPIWidth] = dpi
+            options[kCGImagePropertyDPIHeight] = dpi
+        }
+        CGImageDestinationAddImage(dest, image, options as CFDictionary)
         return CGImageDestinationFinalize(dest) ? data as Data : nil
     }
 
